@@ -12,9 +12,10 @@ const getStudentDashboard = async (req, res) => {
   try {
     const student = await User.findById(req.user._id)
       .select(
-        "firstName lastName email phone role teacherId avatar points badges evaluationStreak publicLeaderboardOptIn competitionCode assignedCommittee",
+        "firstName lastName email phone role teacherId avatar points badges evaluationStreak publicLeaderboardOptIn competitionCode assignedCommittee sardEvaluated gender bookedSessionId bookedAt checkedIn ageOrGrade",
       )
       .populate("teacherId", "firstName lastName email phone")
+      .populate("bookedSessionId", "title date notes maxBoys maxGirls isOpen")
       .populate({
         path: "badges.badgeId",
         select: "name icon description pointsReward",

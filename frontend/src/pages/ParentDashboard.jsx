@@ -5,6 +5,7 @@ import Navbar from "../components/Navbar";
 import PointsSystemGuide from "../components/PointsSystemGuide";
 import AnnouncementsBanner from "../components/AnnouncementsBanner";
 import { getSardMistakePresentation } from "../utils/sardMistakes";
+import SardBookingCard from "../components/SardBookingCard";
 
 const formatDate = (isoDate) => {
   return new Intl.DateTimeFormat("ar-EG", {
@@ -24,6 +25,21 @@ export default function ParentDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedChild, setSelectedChild] = useState(null);
+  const [bookingSessions, setBookingSessions] = useState([]);
+  const [bookingGenders, setBookingGenders] = useState({});
+  const [bulkSessionId, setBulkSessionId] = useState("");
+  const [bulkBookingLoading, setBulkBookingLoading] = useState(false);
+  const [bulkBookingStatus, setBulkBookingStatus] = useState("");
+
+  const refreshParentDashboard = async () => {
+    const [dashboardResponse, sessionsResponse] = await Promise.all([
+      api.get("/parent/dashboard"),
+      api.get("/sard/available-sessions"),
+    ]);
+    setDashboard(dashboardResponse.data);
+    setBookingSessions(sessionsResponse.data.sessions || []);
+    return dashboardResponse.data;
+  };
 
   useEffect(() => {
     const userData = localStorage.getItem("user");
@@ -35,8 +51,7 @@ export default function ParentDashboard() {
   useEffect(() => {
     const loadDashboard = async () => {
       try {
-        const response = await api.get("/parent/dashboard");
-        setDashboard(response.data);
+        await refreshParentDashboard();
       } catch (err) {
         console.error("فشل تحميل لوحة ولي الأمر:", err);
         setError("حدث خطأ أثناء تحميل بيانات ولي الأمر. حاول لاحقا.");
@@ -47,6 +62,60 @@ export default function ParentDashboard() {
 
     loadDashboard();
   }, []);
+
+  const unbookedSardChildren = (dashboard?.children || []).filter(
+    (child) =>
+      child.competitionCode && !child.sardEvaluated && !child.bookedSessionId,
+  );
+
+  const bookSameSessionForChildren = async () => {
+    if (!bulkSessionId) {
+      setBulkBookingStatus("يرجى اختيار موعد الجمعة أولاً.");
+      return;
+    }
+    const missingGender = unbookedSardChildren.some(
+      (child) => !(child.gender || bookingGenders[child._id]),
+    );
+    if (missingGender) {
+      setBulkBookingStatus("يرجى تحديد جنس كل ابن قبل الحجز الجماعي.");
+      return;
+    }
+
+    setBulkBookingLoading(true);
+    setBulkBookingStatus("");
+    let booked = 0;
+    const failures = [];
+    try {
+      for (const child of unbookedSardChildren) {
+        try {
+          await api.post("/sard/book-session", {
+            studentId: child._id,
+            sessionId: bulkSessionId,
+            gender: child.gender || bookingGenders[child._id],
+          });
+          booked += 1;
+        } catch (bookingError) {
+          failures.push(
+            `${child.firstName}: ${getApiErrorMessage(bookingError, "تعذر الحجز.")}`,
+          );
+        }
+      }
+      try {
+        await refreshParentDashboard();
+      } catch (refreshError) {
+        failures.push(
+          getApiErrorMessage(refreshError, "تعذر تحديث بيانات المواعيد."),
+        );
+      }
+      setBulkBookingStatus(
+        failures.length
+          ? `تم حجز ${booked} من ${unbookedSardChildren.length}. ${failures.join(" — ")}`
+          : `تم حجز الموعد لجميع الأبناء (${booked}).`,
+      );
+    } finally {
+      setBulkBookingLoading(false);
+    }
+  };
 
   useEffect(() => {
     const loadTodayLessons = async () => {
@@ -249,6 +318,44 @@ export default function ParentDashboard() {
           )}
         </section>
 
+        {unbookedSardChildren.length > 1 && (
+          <section className="mb-8 rounded-3xl border border-sky-200 bg-white p-5 shadow-sm" dir="rtl">
+            <h2 className="text-xl font-extrabold text-slate-900">
+              حجز نفس الموعد لجميع الأبناء
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              اختر الجمعة؛ يجب تحديد جنس كل ابن من بطاقة الحجز الخاصة به أولاً.
+            </p>
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+              <select
+                value={bulkSessionId}
+                onChange={(event) => setBulkSessionId(event.target.value)}
+                className="min-h-12 flex-1 rounded-xl border border-slate-300 bg-white px-3"
+              >
+                <option value="">اختر موعد الجمعة</option>
+                {bookingSessions.map((session) => (
+                  <option key={session._id} value={session._id}>
+                    {session.title} — {formatDate(session.date)}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={bookSameSessionForChildren}
+                disabled={bulkBookingLoading || !bookingSessions.length}
+                className="min-h-12 rounded-xl bg-emerald-700 px-5 py-3 font-bold text-white disabled:opacity-50"
+              >
+                {bulkBookingLoading ? "جارٍ حجز المواعيد..." : "حجز نفس الموعد لجميع الأبناء"}
+              </button>
+            </div>
+            {bulkBookingStatus && (
+              <p role="status" className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
+                {bulkBookingStatus}
+              </p>
+            )}
+          </section>
+        )}
+
         <section className="rounded-3xl bg-white p-6 sm:p-8 shadow-sm border border-slate-200">
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -348,6 +455,12 @@ export default function ParentDashboard() {
                                   ? `${child.sardEvaluation.teacherId.firstName} ${child.sardEvaluation.teacherId.lastName}`
                                   : "غير محدد")}
                               </p>
+                              {child.sardEvaluation.teacherNote && (
+                                <div className="mt-2.5 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-sm text-amber-900">
+                                  <span className="font-bold">ملاحظة لجنة التقييم: </span>
+                                  <span>{child.sardEvaluation.teacherNote}</span>
+                                </div>
+                              )}
                               <div className="mt-3 text-sm">
                                 <p className="font-bold text-slate-700">تفاصيل مواضع التقييم والأخطاء</p>
                                 {child.sardEvaluation.mistakes?.length ? (
@@ -367,6 +480,19 @@ export default function ParentDashboard() {
                             )
                           ) : <p className="mt-2 text-sm text-slate-600">لم يتم تسجيل نتيجة للتحدي بعد.</p>}
                         </section>
+                      )}
+                      {child.competitionCode && !child.sardEvaluated && (
+                        <SardBookingCard
+                          student={child}
+                          sessions={bookingSessions}
+                          onRefresh={refreshParentDashboard}
+                          onGenderChange={(studentId, gender) =>
+                            setBookingGenders((current) => ({
+                              ...current,
+                              [studentId]: gender,
+                            }))
+                          }
+                        />
                       )}
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div className="rounded-3xl bg-white p-4 text-sm text-slate-700 shadow-sm">

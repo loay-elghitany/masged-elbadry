@@ -6,6 +6,7 @@ import { getApiErrorMessage } from "../utils/apiError";
 import Navbar from "../components/Navbar";
 import AnnouncementsBanner from "../components/AnnouncementsBanner";
 import PointsSystemGuide from "../components/PointsSystemGuide";
+import SardBookingCard from "../components/SardBookingCard";
 import { getSardMistakePresentation } from "../utils/sardMistakes";
 
 const rankConfig = [
@@ -129,6 +130,7 @@ export default function StudentDashboard() {
   const [totalPoints, setTotalPoints] = useState(null);
   const [reservedPoints, setReservedPoints] = useState(0);
   const [challenges, setChallenges] = useState([]);
+  const [bookingSessions, setBookingSessions] = useState([]);
   const [celebrationMessage, setCelebrationMessage] = useState("");
   const [leaderCelebration, setLeaderCelebration] = useState(false);
   const [complaintsModalOpen, setComplaintsModalOpen] = useState(false);
@@ -166,6 +168,21 @@ export default function StudentDashboard() {
     : `أنت ${currentRank.name}! استمر في التألق!`;
 
   const currentRankName = currentRank.name;
+
+  const refreshSardSessions = async () => {
+    const response = await api.get("/sard/available-sessions");
+    setBookingSessions(response.data.sessions || []);
+    if (response.data.student) {
+      setDashboard((current) =>
+        current
+          ? {
+              ...current,
+              student: { ...current.student, ...response.data.student },
+            }
+          : current,
+      );
+    }
+  };
 
   useEffect(() => {
     const userData = localStorage.getItem("user");
@@ -267,6 +284,13 @@ export default function StudentDashboard() {
     loadPoints();
     loadChallenges();
   }, []);
+
+  useEffect(() => {
+    if (!dashboard?.student?._id) return;
+    refreshSardSessions().catch((loadError) => {
+      console.error("فشل تحميل مواعيد مسابقة السرد:", loadError);
+    });
+  }, [dashboard?.student?._id]);
 
   useEffect(() => {
     const loadTodayLesson = async () => {
@@ -585,6 +609,15 @@ export default function StudentDashboard() {
                 </span>
               )}
             </div>
+            {!dashboard.student.sardEvaluated && (
+              <div className="mt-5">
+                <SardBookingCard
+                  student={dashboard.student}
+                  sessions={bookingSessions}
+                  onRefresh={refreshSardSessions}
+                />
+              </div>
+            )}
             <div className="mt-5 rounded-2xl border border-emerald-100 bg-white p-5">
               <h2 className="text-xl font-extrabold text-slate-900">نتيجة تحدي سرد جزء عمّ</h2>
               {dashboard.sardEvaluation ? (
@@ -622,6 +655,12 @@ export default function StudentDashboard() {
                       ? `${dashboard.sardEvaluation.teacherId.firstName} ${dashboard.sardEvaluation.teacherId.lastName}`
                       : "غير محدد")}
                   </p>
+                  {dashboard.sardEvaluation.teacherNote && (
+                    <div className="mt-2.5 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-sm text-amber-900">
+                      <span className="font-bold">ملاحظة لجنة التقييم: </span>
+                      <span>{dashboard.sardEvaluation.teacherNote}</span>
+                    </div>
+                  )}
                   <div className="mt-3">
                     <p className="text-sm font-bold text-slate-700">تفاصيل مواضع التقييم والأخطاء</p>
                     {dashboard.sardEvaluation.mistakes?.length ? (

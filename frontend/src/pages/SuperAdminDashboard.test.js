@@ -368,6 +368,9 @@ test("searches reception contestants instantly and assigns a teacher in one sele
   fireEvent.click(
     screen.getByRole("button", { name: "مسابقة السرد (جزء عمّ)" }),
   );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "الاستقبال والبحث السريع" }),
+  );
 
   const search = await screen.findByPlaceholderText(
     "ابحث بالكود 105 أو باسم الطالب أو ولي الأمر...",
@@ -393,6 +396,9 @@ test("shows the Sard registration conflict message to reception", async () => {
     </MemoryRouter>,
   );
   fireEvent.click(screen.getByRole("button", { name: "مسابقة السرد (جزء عمّ)" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "الاستقبال والبحث السريع" }),
+  );
 
   fireEvent.change(await screen.findByLabelText("اسم ولي الأمر"), {
     target: { value: "Mona Ali" },

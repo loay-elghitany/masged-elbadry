@@ -9,11 +9,17 @@ const getParentDashboard = async (req, res, next) => {
   try {
     const parent = await User.findById(req.user._id).populate({
       path: "childrenIds",
-      select: "firstName lastName email phone role teacherId publicLeaderboardOptIn competitionCode assignedCommittee",
-      populate: {
-        path: "teacherId",
-        select: "firstName lastName",
-      },
+      select: "firstName lastName email phone role teacherId publicLeaderboardOptIn competitionCode assignedCommittee sardEvaluated gender bookedSessionId bookedAt checkedIn ageOrGrade parentPhone",
+      populate: [
+        {
+          path: "teacherId",
+          select: "firstName lastName",
+        },
+        {
+          path: "bookedSessionId",
+          select: "title date notes maxBoys maxGirls isOpen",
+        },
+      ],
     });
 
     if (!parent) {

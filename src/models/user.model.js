@@ -89,6 +89,24 @@ const UserSchema = new Schema({
     type: Boolean,
     default: false,
   },
+  gender: {
+    type: String,
+    enum: ["male", "female", ""],
+    default: "",
+  },
+  bookedSessionId: {
+    type: Schema.Types.ObjectId,
+    ref: "SardSession",
+    default: null,
+  },
+  bookedAt: {
+    type: Date,
+    default: null,
+  },
+  checkedIn: {
+    type: Boolean,
+    default: false,
+  },
   parentPhone: {
     type: String,
     trim: true,
@@ -174,6 +192,7 @@ UserSchema.pre("validate", function () {
 });
 
 UserSchema.index({ role: 1, firstName: 1 });
+UserSchema.index({ bookedSessionId: 1, gender: 1 });
 UserSchema.index(
   { parentPhoneNormalized: 1 },
   {

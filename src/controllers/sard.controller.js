@@ -354,9 +354,10 @@ const getSardLeaderboard = async (req, res, next) => {
       role: "Student",
       competitionCode: { $exists: true, $ne: "" },
     })
-      .select("firstName lastName email competitionCode parentPhone talent assignedCommittee teacherId parentId")
+      .select("firstName lastName email competitionCode parentPhone talent assignedCommittee teacherId parentId gender ageOrGrade sardEvaluated bookedSessionId bookedAt checkedIn")
       .populate("teacherId", "firstName lastName")
       .populate("parentId", "firstName lastName phone")
+      .populate("bookedSessionId", "title date notes")
       .sort({ competitionCode: 1 })
       .lean();
     const evaluations = await SardEvaluation.find({

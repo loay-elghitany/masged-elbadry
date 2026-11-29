@@ -64,6 +64,25 @@ export default function SuperAdminDashboard() {
   ]);
   const [sardWalkInRegistration, setSardWalkInRegistration] = useState(null);
   const [sardWalkInLoading, setSardWalkInLoading] = useState(false);
+  const [sardSection, setSardSection] = useState("schedule");
+  const [sardSessions, setSardSessions] = useState([]);
+  const [selectedSardSessionId, setSelectedSardSessionId] = useState("");
+  const [sardAttendees, setSardAttendees] = useState([]);
+  const [sardAttendeeFilter, setSardAttendeeFilter] = useState("all");
+  const [sardAttendeeSearch, setSardAttendeeSearch] = useState("");
+  const [sardSessionForm, setSardSessionForm] = useState({
+    title: "",
+    date: "",
+    maxBoys: 150,
+    maxGirls: 150,
+    notes: "يرجى الحضور قبل صلاة العصر بـ 30 دقيقة وإحضار المصحف.",
+  });
+  const [editingSardSession, setEditingSardSession] = useState(null);
+  const [assigningSardStudent, setAssigningSardStudent] = useState(null);
+  const [sardBookingDraft, setSardBookingDraft] = useState({
+    sessionId: "",
+    gender: "",
+  });
 
   const navigationGroups = [
     {
@@ -256,14 +275,18 @@ export default function SuperAdminDashboard() {
     Promise.all([
       api.get("/admin/sard/settings"),
       api.get("/admin/sard/leaderboard"),
+      api.get("/sard/sessions"),
     ])
-      .then(([settingsResponse, leaderboardResponse]) => {
+      .then(([settingsResponse, leaderboardResponse, sessionsResponse]) => {
         if (!active) return;
         setSardSettings((current) => ({
           ...current,
           ...settingsResponse.data.settings,
         }));
         setSardStudents(leaderboardResponse.data.students || []);
+        const sessions = sessionsResponse.data.sessions || [];
+        setSardSessions(sessions);
+        setSelectedSardSessionId((current) => current || sessions[0]?._id || "");
       })
       .catch((error) => {
         if (active) {
@@ -277,6 +300,25 @@ export default function SuperAdminDashboard() {
       active = false;
     };
   }, [activeTab]);
+
+  useEffect(() => {
+    if (activeTab !== "sard" || !selectedSardSessionId) return undefined;
+    let active = true;
+    api
+      .get(`/sard/sessions/${selectedSardSessionId}/attendees`)
+      .then((response) => {
+        if (active) setSardAttendees(response.data.attendees || []);
+      })
+      .catch((error) => {
+        if (active) {
+          setSardStatus(getApiErrorMessage(error, "تعذر تحميل كشف الحضور."));
+          setSardStatusIsError(true);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTab, selectedSardSessionId]);
 
   // Fetch gamification settings
   useEffect(() => {
@@ -388,6 +430,244 @@ export default function SuperAdminDashboard() {
       (first.latestEvaluation?.finalScore || 0) /
         (first.latestEvaluation?.maxScore || sardSettings.maxScore),
   );
+  const filteredSardAttendees = sardAttendees.filter((student) => {
+    const matchesFilter =
+      sardAttendeeFilter === "all" ||
+      (sardAttendeeFilter === "male" && student.gender === "male") ||
+      (sardAttendeeFilter === "female" && student.gender === "female") ||
+      (sardAttendeeFilter === "checkedIn" && student.checkedIn) ||
+      (sardAttendeeFilter === "notCheckedIn" && !student.checkedIn);
+    const query = sardAttendeeSearch.trim().toLowerCase();
+    const matchesSearch =
+      !query ||
+      `${student.firstName} ${student.lastName} ${student.competitionCode}`
+        .toLowerCase()
+        .includes(query);
+    return matchesFilter && matchesSearch;
+  });
+
+  const refreshSardSessions = async () => {
+    const { data } = await api.get("/sard/sessions");
+    setSardSessions(data.sessions || []);
+    return data.sessions || [];
+  };
+
+  const refreshSardAttendees = async () => {
+    if (!selectedSardSessionId) return [];
+    const { data } = await api.get(
+      `/sard/sessions/${selectedSardSessionId}/attendees`,
+    );
+    setSardAttendees(data.attendees || []);
+    return data.attendees || [];
+  };
+
+  const showSardStatus = (message, isError = false) => {
+    setSardStatus(message);
+    setSardStatusIsError(isError);
+  };
+
+  const createSardSession = async (event) => {
+    event.preventDefault();
+    showSardStatus("");
+    try {
+      const { data } = await api.post("/sard/sessions", sardSessionForm);
+      setSardSessionForm({
+        title: "",
+        date: "",
+        maxBoys: 150,
+        maxGirls: 150,
+        notes: "يرجى الحضور قبل صلاة العصر بـ 30 دقيقة وإحضار المصحف.",
+      });
+      await refreshSardSessions();
+      setSelectedSardSessionId(data.session._id);
+      showSardStatus("تم إنشاء موعد الجمعة بنجاح.");
+    } catch (error) {
+      showSardStatus(getApiErrorMessage(error, "تعذر إنشاء الموعد."), true);
+    }
+  };
+
+  const toggleSardSession = async (session) => {
+    try {
+      await api.patch(`/sard/sessions/${session._id}`, {
+        isOpen: !session.isOpen,
+      });
+      await refreshSardSessions();
+      showSardStatus(session.isOpen ? "تم إغلاق الحجز." : "تم فتح الحجز.");
+    } catch (error) {
+      showSardStatus(getApiErrorMessage(error, "تعذر تحديث حالة الحجز."), true);
+    }
+  };
+
+  const saveSardSession = async (event) => {
+    event.preventDefault();
+    try {
+      await api.patch(`/sard/sessions/${editingSardSession._id}`, {
+        title: editingSardSession.title,
+        maxBoys: Number(editingSardSession.maxBoys),
+        maxGirls: Number(editingSardSession.maxGirls),
+        notes: editingSardSession.notes,
+      });
+      setEditingSardSession(null);
+      await refreshSardSessions();
+      showSardStatus("تم تحديث الموعد وسعته.");
+    } catch (error) {
+      showSardStatus(getApiErrorMessage(error, "تعذر تحديث الموعد."), true);
+    }
+  };
+
+  const deleteSardSession = async (session) => {
+    if (
+      !window.confirm(
+        "سيتم حذف الموعد وإلغاء حجوزات الطلاب المرتبطة به. هل تريد المتابعة؟",
+      )
+    ) {
+      return;
+    }
+    try {
+      await api.delete(`/sard/sessions/${session._id}`);
+      const sessions = await refreshSardSessions();
+      setSelectedSardSessionId((current) =>
+        current === session._id ? sessions[0]?._id || "" : current,
+      );
+      showSardStatus("تم حذف الموعد وإلغاء الحجوزات المرتبطة به.");
+    } catch (error) {
+      showSardStatus(getApiErrorMessage(error, "تعذر حذف الموعد."), true);
+    }
+  };
+
+  const updateSardAttendeeCheckIn = async (student) => {
+    try {
+      await api.patch(`/sard/students/${student._id}/booking`, {
+        checkedIn: !student.checkedIn,
+      });
+      await Promise.all([refreshSardAttendees(), refreshSardSessions()]);
+      showSardStatus(
+        student.checkedIn ? "تم تسجيل إلغاء الحضور." : "تم تأكيد حضور الطالب.",
+      );
+    } catch (error) {
+      showSardStatus(getApiErrorMessage(error, "تعذر تحديث الحضور."), true);
+    }
+  };
+
+  const openSardBookingDialog = (student) => {
+    setAssigningSardStudent(student);
+    setSardBookingDraft({
+      sessionId:
+        student.bookedSessionId?._id ||
+        student.bookedSessionId ||
+        selectedSardSessionId ||
+        "",
+      gender: student.gender || "",
+    });
+  };
+
+  const saveSardStudentBooking = async (event) => {
+    event.preventDefault();
+    if (!assigningSardStudent) return;
+    try {
+      await api.patch(
+        `/sard/students/${assigningSardStudent._id}/booking`,
+        {
+          bookedSessionId: sardBookingDraft.sessionId,
+          gender: sardBookingDraft.gender,
+        },
+      );
+      setAssigningSardStudent(null);
+      await Promise.all([refreshSardAttendees(), refreshSardSessions()]);
+      showSardStatus("تم تحديث حجز الطالب.");
+    } catch (error) {
+      showSardStatus(getApiErrorMessage(error, "تعذر تحديث حجز الطالب."), true);
+    }
+  };
+
+  const cancelSardStudentBooking = async (student) => {
+    try {
+      await api.patch(`/sard/students/${student._id}/booking`, {
+        bookedSessionId: null,
+      });
+      await Promise.all([refreshSardAttendees(), refreshSardSessions()]);
+      showSardStatus("تم إلغاء حجز الطالب.");
+    } catch (error) {
+      showSardStatus(getApiErrorMessage(error, "تعذر إلغاء الحجز."), true);
+    }
+  };
+
+  const normalizeEgyptianMobile = (phoneNumber) => {
+    let digits = String(phoneNumber || "").replace(/\D/g, "");
+    if (digits.startsWith("0020")) digits = digits.slice(2);
+    if (digits.startsWith("0")) digits = `20${digits.slice(1)}`;
+    else if (digits.startsWith("1")) digits = `20${digits}`;
+    return /^201\d{9}$/.test(digits) ? digits : "";
+  };
+
+  const getAttendeeWhatsAppUrl = (student) => {
+    const phoneNumber = normalizeEgyptianMobile(student.parentPhone);
+    if (!phoneNumber) return "";
+    const session = sardSessions.find(
+      (item) => item._id === selectedSardSessionId,
+    );
+    const bookedDate = session
+      ? new Intl.DateTimeFormat("ar-EG", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        }).format(new Date(session.date))
+      : "";
+    const message = `السلام عليكم، نذكّركم بموعد مسابقة سرد جزء عمّ يوم الجمعة ${bookedDate}. الطالب: ${student.firstName} ${student.lastName}، كود المسابقة: ${student.competitionCode}. نرجو الحضور قبل صلاة العصر بـ 30 دقيقة وإحضار المصحف.`;
+    return `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
+  };
+
+  const copyFilteredSardPhones = async () => {
+    const phones = filteredSardAttendees
+      .map((student) => normalizeEgyptianMobile(student.parentPhone))
+      .filter(Boolean);
+    if (!phones.length) {
+      showSardStatus("لا توجد أرقام هاتف صالحة في النتائج الحالية.", true);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(phones.join("\n"));
+      showSardStatus(`تم نسخ ${phones.length} رقم هاتف.`);
+    } catch (error) {
+      showSardStatus("تعذر نسخ الأرقام تلقائياً.", true);
+    }
+  };
+
+  const exportSardAttendanceCsv = () => {
+    const header = ["#", "Code", "Student Name", "Gender", "Age", "Parent Phone", "Check-in"];
+    const rows = filteredSardAttendees.map((student, index) => [
+      index + 1,
+      student.competitionCode || "",
+      `${student.firstName} ${student.lastName}`,
+      student.gender === "male" ? "بنين" : student.gender === "female" ? "بنات" : "",
+      student.ageOrGrade || "",
+      normalizeEgyptianMobile(student.parentPhone) || student.parentPhone || "",
+      "",
+    ]);
+    const csv = [header, ...rows]
+      .map((row) =>
+        row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(","),
+      )
+      .join("\r\n");
+    const url = URL.createObjectURL(
+      new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "sard-attendance.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+    showSardStatus("تم تصدير كشف الحضور CSV.");
+  };
+
+  const printSardDoorSheet = () => {
+    document.body.classList.add("sard-door-printing");
+    window.addEventListener("afterprint", () => {
+      document.body.classList.remove("sard-door-printing");
+    }, { once: true });
+    window.print();
+  };
+
   const filteredReceptionStudents = sardReceptionSearch.trim()
     ? sardStudents
         .filter((student) =>
@@ -2943,9 +3223,399 @@ export default function SuperAdminDashboard() {
             )}
 
             {activeTab === "sard" && (
-              <section className="space-y-6">
+              <section className="space-y-6" dir="rtl">
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+                  {[
+                    ["الطلاب", students.length],
+                    ["المعلمون", teachers.length],
+                    ["المجموعات", groups.length],
+                    ["أولياء الأمور", parents.length],
+                    [
+                      "حجوزات / تم تقييمهم",
+                      `${sardSessions.reduce((count, item) => count + (item.totalBookedCount || 0), 0)} / ${sardStudents.filter((student) => student.latestEvaluation).length}`,
+                    ],
+                  ].map(([label, value]) => (
+                    <div
+                      key={label}
+                      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                    >
+                      <p className="text-sm font-semibold text-slate-500">{label}</p>
+                      <p className="mt-2 text-2xl font-black text-slate-900">{value}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <nav
+                  aria-label="أقسام إدارة مسابقة السرد"
+                  className="flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm"
+                >
+                  {[
+                    ["schedule", "إدارة المواعيد والحجوزات"],
+                    ["reception", "الاستقبال والبحث السريع"],
+                    ["leaderboard", "لوحة الترتيب والنتائج"],
+                    ["settings", "إعدادات التقييم"],
+                  ].map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setSardSection(key)}
+                      aria-current={sardSection === key ? "page" : undefined}
+                      className={`min-h-11 shrink-0 rounded-xl px-4 py-2 text-sm font-bold transition ${
+                        sardSection === key
+                          ? "bg-emerald-700 text-white"
+                          : "text-slate-600 hover:bg-slate-100"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </nav>
+
+                {sardStatus && (
+                  <p
+                    role={sardStatusIsError ? "alert" : "status"}
+                    aria-live={sardStatusIsError ? "assertive" : "polite"}
+                    className={`rounded-xl p-3 text-sm font-semibold ${
+                      sardStatusIsError
+                        ? "border border-rose-200 bg-rose-50 text-rose-800"
+                        : "border border-emerald-200 bg-emerald-50 text-emerald-900"
+                    }`}
+                  >
+                    {sardStatus}
+                  </p>
+                )}
+
+                {sardSection === "schedule" && (
+                  <>
+                    <form
+                      onSubmit={createSardSession}
+                      className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7"
+                    >
+                      <div className="mb-5">
+                        <h2 className="text-xl font-extrabold text-slate-900">
+                          إضافة موعد جمعة
+                        </h2>
+                        <p className="mt-1 text-sm text-slate-500">
+                          أنشئ موعداً جديداً وحدد السعة لكل فئة.
+                        </p>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                        <label className="space-y-1 text-sm font-bold text-slate-700">
+                          عنوان الموعد
+                          <input
+                            required
+                            value={sardSessionForm.title}
+                            onChange={(event) =>
+                              setSardSessionForm((current) => ({
+                                ...current,
+                                title: event.target.value,
+                              }))
+                            }
+                            placeholder="الجمعة 4 ديسمبر 2026"
+                            className="min-h-11 w-full rounded-xl border border-slate-300 px-3 font-normal"
+                          />
+                        </label>
+                        <label className="space-y-1 text-sm font-bold text-slate-700">
+                          التاريخ
+                          <input
+                            required
+                            type="date"
+                            value={sardSessionForm.date}
+                            onChange={(event) =>
+                              setSardSessionForm((current) => ({
+                                ...current,
+                                date: event.target.value,
+                              }))
+                            }
+                            className="min-h-11 w-full rounded-xl border border-slate-300 px-3 font-normal"
+                          />
+                        </label>
+                        {[
+                          ["maxBoys", "سعة البنين"],
+                          ["maxGirls", "سعة البنات"],
+                        ].map(([field, label]) => (
+                          <label key={field} className="space-y-1 text-sm font-bold text-slate-700">
+                            {label}
+                            <input
+                              required
+                              type="number"
+                              min="0"
+                              value={sardSessionForm[field]}
+                              onChange={(event) =>
+                                setSardSessionForm((current) => ({
+                                  ...current,
+                                  [field]: Number(event.target.value),
+                                }))
+                              }
+                              className="min-h-11 w-full rounded-xl border border-slate-300 px-3 font-normal"
+                            />
+                          </label>
+                        ))}
+                        <label className="space-y-1 text-sm font-bold text-slate-700 sm:col-span-2 xl:col-span-4">
+                          تعليمات الحضور
+                          <textarea
+                            rows="2"
+                            value={sardSessionForm.notes}
+                            onChange={(event) =>
+                              setSardSessionForm((current) => ({
+                                ...current,
+                                notes: event.target.value,
+                              }))
+                            }
+                            className="w-full rounded-xl border border-slate-300 px-3 py-2 font-normal"
+                          />
+                        </label>
+                      </div>
+                      <button
+                        type="submit"
+                        className="mt-4 min-h-11 rounded-xl bg-emerald-700 px-5 py-2.5 font-bold text-white hover:bg-emerald-800"
+                      >
+                        إضافة موعد الجمعة
+                      </button>
+                    </form>
+
+                    <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+                      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+                        <div>
+                          <h2 className="text-xl font-extrabold text-slate-900">مواعيد الجمعة</h2>
+                          <p className="mt-1 text-sm text-slate-500">{sardSessions.length} موعد</p>
+                        </div>
+                      </div>
+                      {sardSessions.length ? (
+                        <div className="grid gap-4 xl:grid-cols-2">
+                          {sardSessions.map((session) => {
+                            const boysPercent = session.maxBoys
+                              ? Math.min(100, (session.bookedBoysCount / session.maxBoys) * 100)
+                              : 0;
+                            const girlsPercent = session.maxGirls
+                              ? Math.min(100, (session.bookedGirlsCount / session.maxGirls) * 100)
+                              : 0;
+                            return (
+                              <article key={session._id} className="rounded-2xl border border-slate-200 p-4">
+                                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                                  <div>
+                                    <h3 className="text-lg font-extrabold text-slate-900">{session.title}</h3>
+                                    <p className="mt-1 text-sm text-slate-600">
+                                      {new Intl.DateTimeFormat("ar-EG", {
+                                        day: "numeric",
+                                        month: "long",
+                                        year: "numeric",
+                                      }).format(new Date(session.date))}
+                                    </p>
+                                  </div>
+                                  <span className={`w-fit rounded-full px-3 py-1.5 text-xs font-bold ${
+                                    session.isOpen
+                                      ? "bg-emerald-100 text-emerald-800"
+                                      : "bg-slate-200 text-slate-700"
+                                  }`}>
+                                    {session.isOpen ? "الحجز مفتوح" : "الحجز مغلق"}
+                                  </span>
+                                </div>
+                                <div className="mt-4 space-y-3">
+                                  {[
+                                    ["بنين", session.bookedBoysCount, session.maxBoys, boysPercent, "bg-sky-600"],
+                                    ["بنات", session.bookedGirlsCount, session.maxGirls, girlsPercent, "bg-rose-500"],
+                                  ].map(([label, booked, max, percent, color]) => (
+                                    <div key={label}>
+                                      <div className="mb-1 flex justify-between text-sm font-semibold text-slate-700">
+                                        <span>{label}</span>
+                                        <span>{booked} / {max}</span>
+                                      </div>
+                                      <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
+                                        <div className={`h-full rounded-full ${color}`} style={{ width: `${percent}%` }} />
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                                <p className="mt-3 text-xs text-slate-500">
+                                  حضر {session.checkedInCount || 0} من {session.totalBookedCount || 0} حاجز
+                                </p>
+                                <div className="mt-4 flex flex-wrap gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleSardSession(session)}
+                                    className={`min-h-10 rounded-lg px-3 py-2 text-sm font-bold ${
+                                      session.isOpen
+                                        ? "border border-amber-300 text-amber-900"
+                                        : "bg-emerald-700 text-white"
+                                    }`}
+                                  >
+                                    {session.isOpen ? "إغلاق الحجز" : "فتح الحجز"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingSardSession({ ...session })}
+                                    className="min-h-10 rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold text-slate-700"
+                                  >
+                                    تعديل
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedSardSessionId(session._id)}
+                                    className={`min-h-10 rounded-lg px-3 py-2 text-sm font-bold ${
+                                      selectedSardSessionId === session._id
+                                        ? "bg-sky-700 text-white"
+                                        : "border border-sky-300 text-sky-800"
+                                    }`}
+                                  >
+                                    إدارة الحضور ({session.totalBookedCount || 0})
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => deleteSardSession(session)}
+                                    className="min-h-10 rounded-lg border border-rose-200 px-3 py-2 text-sm font-bold text-rose-800"
+                                  >
+                                    حذف الموعد
+                                  </button>
+                                </div>
+                              </article>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-600">
+                          لا توجد مواعيد بعد. أضف موعد الجمعة الأول من النموذج أعلاه.
+                        </p>
+                      )}
+                    </section>
+
+                    <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+                      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                        <div>
+                          <h2 className="text-xl font-extrabold text-slate-900">كشف الحضور وإدارة الحجوزات</h2>
+                          <p className="mt-1 text-sm text-slate-500">
+                            {sardSessions.find((item) => item._id === selectedSardSessionId)?.title || "اختر موعداً من البطاقات"}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <button type="button" onClick={copyFilteredSardPhones} className="min-h-10 rounded-lg border border-emerald-700 px-3 py-2 text-sm font-bold text-emerald-800">
+                            نسخ أرقام الحاجزين
+                          </button>
+                          <button type="button" onClick={exportSardAttendanceCsv} className="min-h-10 rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold">
+                            تصدير كشف الحضور CSV
+                          </button>
+                          <button type="button" onClick={printSardDoorSheet} className="min-h-10 rounded-lg bg-slate-800 px-3 py-2 text-sm font-bold text-white">
+                            طباعة كشف الحضور
+                          </button>
+                        </div>
+                      </div>
+                      <div className="mb-4 flex flex-col gap-3 lg:flex-row">
+                        <div className="flex flex-wrap gap-2">
+                          {[
+                            ["all", "الكل"],
+                            ["male", "بنين"],
+                            ["female", "بنات"],
+                            ["checkedIn", "حضر"],
+                            ["notCheckedIn", "لم يحضر بعد"],
+                          ].map(([key, label]) => (
+                            <button
+                              key={key}
+                              type="button"
+                              onClick={() => setSardAttendeeFilter(key)}
+                              className={`min-h-10 rounded-lg px-3 py-2 text-sm font-bold ${
+                                sardAttendeeFilter === key
+                                  ? "bg-sky-700 text-white"
+                                  : "bg-slate-100 text-slate-700"
+                              }`}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                        <input
+                          type="search"
+                          value={sardAttendeeSearch}
+                          onChange={(event) => setSardAttendeeSearch(event.target.value)}
+                          placeholder="ابحث بالاسم أو كود BDR-XXX"
+                          className="min-h-10 flex-1 rounded-lg border border-slate-300 px-3"
+                        />
+                      </div>
+                      <div className="sard-door-sheet overflow-x-auto rounded-xl border border-slate-200">
+                        <table className="w-full min-w-[980px] text-right text-sm">
+                          <caption className="px-3 py-3 text-right text-lg font-bold text-slate-900">
+                            كشف حضور {sardSessions.find((item) => item._id === selectedSardSessionId)?.title || ""}
+                          </caption>
+                          <thead className="bg-slate-50 text-slate-600">
+                            <tr>
+                              {["#", "الكود", "اسم الطالب", "النوع", "العمر / المرحلة", "هاتف ولي الأمر", "الحضور", "الإجراءات"].map((heading) => (
+                                <th key={heading} className={`${["الحضور", "الإجراءات"].includes(heading) ? "sard-noprint" : ""} px-3 py-3 font-bold`}>{heading}</th>
+                              ))}
+                              <th className="sard-print-check hidden px-3 py-3 font-bold">تأكيد ميداني</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {filteredSardAttendees.map((student, index) => {
+                              return (
+                                <tr key={student._id}>
+                                  <td className="px-3 py-3">{index + 1}</td>
+                                  <td className="px-3 py-3 font-extrabold text-emerald-800">{student.competitionCode}</td>
+                                  <td className="px-3 py-3 font-semibold">{student.firstName} {student.lastName}</td>
+                                  <td className="px-3 py-3">{student.gender === "male" ? "بنين" : student.gender === "female" ? "بنات" : "—"}</td>
+                                  <td className="px-3 py-3">{student.ageOrGrade || "—"}</td>
+                                  <td className="px-3 py-3" dir="ltr">{student.parentPhone || "—"}</td>
+                                  <td className="sard-noprint px-3 py-3">
+                                    <button
+                                      type="button"
+                                      onClick={() => updateSardAttendeeCheckIn(student)}
+                                      className={`sard-noprint min-h-10 rounded-lg px-3 py-2 text-xs font-bold ${
+                                        student.checkedIn
+                                          ? "bg-emerald-100 text-emerald-900"
+                                          : "bg-slate-100 text-slate-700"
+                                      }`}
+                                    >
+                                      {student.checkedIn ? "تم الحضور ✓" : "تأكيد حضور"}
+                                    </button>
+                                  </td>
+                                  <td className="sard-noprint px-3 py-3">
+                                    <div className="flex flex-wrap gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const url = getAttendeeWhatsAppUrl(student);
+                                          if (url) window.open(url, "_blank", "noopener,noreferrer");
+                                          else showSardStatus("رقم هاتف ولي الأمر غير صالح لفتح واتساب.", true);
+                                        }}
+                                        className="min-h-10 rounded-lg bg-green-700 px-3 py-2 text-xs font-bold text-white"
+                                      >
+                                        واتساب
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => openSardBookingDialog(student)}
+                                        className="min-h-10 rounded-lg border border-sky-300 px-3 py-2 text-xs font-bold text-sky-800"
+                                      >
+                                        نقل الموعد
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => cancelSardStudentBooking(student)}
+                                        className="min-h-10 rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-800"
+                                      >
+                                        إلغاء
+                                      </button>
+                                    </div>
+                                  </td>
+                                  <td className="sard-print-check hidden px-3 py-3">□</td>
+                                </tr>
+                              );
+                            })}
+                            {!filteredSardAttendees.length && (
+                              <tr>
+                                <td colSpan="9" className="px-4 py-8 text-center text-slate-500">
+                                  لا يوجد حاجزون مطابقون للفلاتر المحددة.
+                                </td>
+                              </tr>
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+                  </>
+                )}
+
                 <form
                   onSubmit={handleSaveSardSettings}
+                  hidden={sardSection !== "settings"}
                   className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
                 >
                   <div className="mb-6">
@@ -2987,7 +3657,7 @@ export default function SuperAdminDashboard() {
                   </div>
                 </form>
 
-                <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                <section hidden={sardSection !== "reception"} className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                   <div className="mb-5">
                     <h2 className="text-xl font-bold text-slate-900">
                       استقبال المتسابقين والتسجيل السريع
@@ -3090,9 +3760,18 @@ export default function SuperAdminDashboard() {
                             {student.firstName} {student.lastName}
                             </p>
                           </div>
-                          <p className="text-sm text-slate-600">
-                            ولي الأمر: {`${student.parentId?.firstName || ""} ${student.parentId?.lastName || ""}`.trim() || "—"}
-                          </p>
+                          <div className="flex flex-col items-start gap-2 sm:items-end">
+                            <p className="text-sm text-slate-600">
+                              ولي الأمر: {`${student.parentId?.firstName || ""} ${student.parentId?.lastName || ""}`.trim() || "—"}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => openSardBookingDialog(student)}
+                              className="min-h-10 rounded-lg bg-sky-700 px-3 py-2 text-sm font-bold text-white"
+                            >
+                              حجز موعد جمعة
+                            </button>
+                          </div>
                         </div>
                       </article>
                     ))}
@@ -3115,7 +3794,7 @@ export default function SuperAdminDashboard() {
                   )}
                 </section>
 
-                <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                <section hidden={sardSection !== "leaderboard"} className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                   <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                     <div>
                       <h2 className="text-2xl font-bold text-slate-900">لوحة ترتيب المتسابقين</h2>
@@ -3164,6 +3843,147 @@ export default function SuperAdminDashboard() {
                     </table>
                   </div>
                 </section>
+
+                {editingSardSession && (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+                    <form
+                      onSubmit={saveSardSession}
+                      className="w-full max-w-xl space-y-4 rounded-3xl bg-white p-6 shadow-xl"
+                    >
+                      <div>
+                        <h2 className="text-xl font-extrabold">تعديل موعد الجمعة</h2>
+                        <p className="mt-1 text-sm text-slate-500">{editingSardSession.title}</p>
+                      </div>
+                      <label className="block space-y-1 text-sm font-bold">
+                        عنوان الموعد
+                        <input
+                          required
+                          value={editingSardSession.title}
+                          onChange={(event) =>
+                            setEditingSardSession((current) => ({
+                              ...current,
+                              title: event.target.value,
+                            }))
+                          }
+                          className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                        />
+                      </label>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {[
+                          ["maxBoys", "سعة البنين"],
+                          ["maxGirls", "سعة البنات"],
+                        ].map(([field, label]) => (
+                          <label key={field} className="space-y-1 text-sm font-bold">
+                            {label}
+                            <input
+                              required
+                              type="number"
+                              min="0"
+                              value={editingSardSession[field]}
+                              onChange={(event) =>
+                                setEditingSardSession((current) => ({
+                                  ...current,
+                                  [field]: Number(event.target.value),
+                                }))
+                              }
+                              className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                            />
+                          </label>
+                        ))}
+                      </div>
+                      <label className="block space-y-1 text-sm font-bold">
+                        تعليمات الحضور
+                        <textarea
+                          rows="3"
+                          value={editingSardSession.notes || ""}
+                          onChange={(event) =>
+                            setEditingSardSession((current) => ({
+                              ...current,
+                              notes: event.target.value,
+                            }))
+                          }
+                          className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                        />
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        <button type="submit" className="min-h-11 rounded-xl bg-emerald-700 px-5 py-2 font-bold text-white">
+                          حفظ التعديلات
+                        </button>
+                        <button type="button" onClick={() => setEditingSardSession(null)} className="min-h-11 rounded-xl border border-slate-300 px-5 py-2 font-bold">
+                          إلغاء
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                )}
+
+                {assigningSardStudent && (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+                    <form
+                      onSubmit={saveSardStudentBooking}
+                      className="w-full max-w-lg space-y-4 rounded-3xl bg-white p-6 shadow-xl"
+                    >
+                      <div>
+                        <h2 className="text-xl font-extrabold">تعيين موعد جمعة</h2>
+                        <p className="mt-1 text-sm text-slate-600">
+                          {assigningSardStudent.firstName} {assigningSardStudent.lastName} — {assigningSardStudent.competitionCode}
+                        </p>
+                      </div>
+                      <label className="block space-y-1 text-sm font-bold">
+                        موعد الجمعة
+                        <select
+                          required
+                          value={sardBookingDraft.sessionId}
+                          onChange={(event) =>
+                            setSardBookingDraft((current) => ({
+                              ...current,
+                              sessionId: event.target.value,
+                            }))
+                          }
+                          className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3"
+                        >
+                          <option value="">اختر موعداً</option>
+                          {sardSessions.map((session) => (
+                            <option key={session._id} value={session._id}>
+                              {session.title}
+                              {session.isOpen ? "" : " (مغلق)"}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="block space-y-1 text-sm font-bold">
+                        الجنس
+                        <select
+                          required
+                          value={sardBookingDraft.gender}
+                          onChange={(event) =>
+                            setSardBookingDraft((current) => ({
+                              ...current,
+                              gender: event.target.value,
+                            }))
+                          }
+                          className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3"
+                        >
+                          <option value="">اختر الجنس</option>
+                          <option value="male">بنين</option>
+                          <option value="female">بنات</option>
+                        </select>
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="submit"
+                          disabled={!sardBookingDraft.sessionId || !sardBookingDraft.gender}
+                          className="min-h-11 rounded-xl bg-sky-700 px-5 py-2 font-bold text-white disabled:opacity-50"
+                        >
+                          حفظ الحجز
+                        </button>
+                        <button type="button" onClick={() => setAssigningSardStudent(null)} className="min-h-11 rounded-xl border border-slate-300 px-5 py-2 font-bold">
+                          إلغاء
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                )}
               </section>
             )}
 

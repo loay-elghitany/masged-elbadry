@@ -11,3 +11,43 @@ body {
 a {
   @apply text-quran-600 hover:text-quran-700 transition-colors;
 }
+
+@media print {
+  body.sard-door-printing * {
+    visibility: hidden !important;
+  }
+
+  body.sard-door-printing .sard-door-sheet,
+  body.sard-door-printing .sard-door-sheet * {
+    visibility: visible !important;
+  }
+
+  body.sard-door-printing .sard-door-sheet {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+  }
+
+  body.sard-door-printing .sard-noprint {
+    display: none !important;
+  }
+
+  body.sard-door-printing .sard-print-check {
+    display: table-cell !important;
+  }
+
+  body.sard-door-printing .sard-door-sheet table {
+    width: 100% !important;
+    min-width: 0 !important;
+    border-collapse: collapse !important;
+  }
+
+  body.sard-door-printing .sard-door-sheet th,
+  body.sard-door-printing .sard-door-sheet td {
+    border: 1px solid #475569 !important;
+    padding: 6px !important;
+  }
+}
