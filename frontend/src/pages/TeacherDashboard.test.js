@@ -9,6 +9,31 @@ jest.mock("../api/axios", () => ({
   post: jest.fn(),
 }));
 
+const sardStage1Profile = (id, firstName, code) => ({
+  data: {
+    student: {
+      _id: id,
+      firstName,
+      lastName: "Tester",
+      competitionCode: code,
+    },
+    eligibleNextStage: 1,
+    stageProgress: {
+      stage1: { evaluated: false, finalScore: null, maxScore: null, passed: false },
+      stage2: { evaluated: false, finalScore: null, maxScore: null, passed: false },
+      stage3: { evaluated: false, finalScore: null, maxScore: null, passed: false },
+    },
+    config: {
+      stage1PassScore: 500,
+      stage2PassScore: 40,
+      stage2MeaningsCount: 15,
+      stage2MutashabihatCount: 2,
+      stage3QuestionsCount: 5,
+    },
+    randomQuestions: {},
+  },
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
   localStorage.clear();
@@ -125,6 +150,11 @@ test("sard evaluation keeps the active contestant and tags mistakes with the las
         },
       });
     }
+    if (url.startsWith("/sard/teacher/student-stage-profile/")) {
+      return Promise.resolve(
+        sardStage1Profile("contestant-1", "Yusuf", "BDR-105"),
+      );
+    }
     return Promise.resolve({ data: {} });
   });
 
@@ -144,11 +174,12 @@ test("sard evaluation keeps the active contestant and tags mistakes with the las
   fireEvent.change(screen.getByLabelText("المتسابق المسجل في المسابقة"), {
     target: { value: "contestant-1" },
   });
+  await screen.findByText("التقييم التالي: المرحلة 1");
 
   expect(
     screen.getByText("المتسابق قيد التقييم حالياً:"),
   ).toBeInTheDocument();
-  expect(screen.getAllByText(/BDR-105/)).toHaveLength(2);
+  expect(screen.getAllByText(/BDR-105/)).toHaveLength(3);
   fireEvent.click(screen.getByRole("button", { name: /إضافة تردد ذاتي/ }));
   expect(screen.getByRole("button", { name: "🟡 تردد ذاتي" })).toHaveAttribute(
     "aria-pressed",
@@ -197,6 +228,11 @@ test("teacher can submit an incomplete Sard participation assessment without num
         },
       });
     }
+    if (url.startsWith("/sard/teacher/student-stage-profile/")) {
+      return Promise.resolve(
+        sardStage1Profile("contestant-2", "Maryam", "BDR-106"),
+      );
+    }
     return Promise.resolve({ data: {} });
   });
   api.post.mockResolvedValue({ data: {} });
@@ -212,6 +248,7 @@ test("teacher can submit an incomplete Sard participation assessment without num
   fireEvent.change(screen.getByLabelText("المتسابق المسجل في المسابقة"), {
     target: { value: "contestant-2" },
   });
+  await screen.findByText("التقييم التالي: المرحلة 1");
   fireEvent.click(screen.getByRole("button", { name: "مشاركة تشجيعية (لم يُتمّ الجزء)" }));
 
   expect(screen.queryByText("الدرجة الحية")).not.toBeInTheDocument();

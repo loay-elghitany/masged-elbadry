@@ -6,6 +6,7 @@ import PointsSystemGuide from "../components/PointsSystemGuide";
 import AnnouncementsBanner from "../components/AnnouncementsBanner";
 import { getSardMistakePresentation } from "../utils/sardMistakes";
 import SardBookingCard from "../components/SardBookingCard";
+import SardStageProgress from "../components/SardStageProgress";
 
 const formatDate = (isoDate) => {
   return new Intl.DateTimeFormat("ar-EG", {
@@ -36,9 +37,22 @@ export default function ParentDashboard() {
       api.get("/parent/dashboard"),
       api.get("/sard/available-sessions"),
     ]);
-    setDashboard(dashboardResponse.data);
+    const stageProfiles = new Map(
+      (sessionsResponse.data.students || []).map((student) => [
+        String(student._id),
+        student,
+      ]),
+    );
+    const dashboardData = {
+      ...dashboardResponse.data,
+      children: (dashboardResponse.data.children || []).map((child) => ({
+        ...child,
+        ...(stageProfiles.get(String(child._id)) || {}),
+      })),
+    };
+    setDashboard(dashboardData);
     setBookingSessions(sessionsResponse.data.sessions || []);
-    return dashboardResponse.data;
+    return dashboardData;
   };
 
   useEffect(() => {
@@ -64,8 +78,29 @@ export default function ParentDashboard() {
   }, []);
 
   const unbookedSardChildren = (dashboard?.children || []).filter(
-    (child) =>
-      child.competitionCode && !child.sardEvaluated && !child.bookedSessionId,
+    (child) => {
+      if (!child.competitionCode || typeof child.eligibleStage !== "number") {
+        return false;
+      }
+      const bookedSession =
+        child.bookedSessionId && typeof child.bookedSessionId === "object"
+          ? child.bookedSessionId
+          : null;
+      return (
+        !child.bookedSessionId ||
+        (bookedSession?.stage || 1) !== child.eligibleStage
+      );
+    },
+  );
+  const bulkBookingStage =
+    unbookedSardChildren.length > 1 &&
+    unbookedSardChildren.every(
+      (child) => child.eligibleStage === unbookedSardChildren[0].eligibleStage,
+    )
+      ? unbookedSardChildren[0].eligibleStage
+      : null;
+  const bulkBookingSessions = bookingSessions.filter(
+    (session) => session.stage === bulkBookingStage,
   );
 
   const bookSameSessionForChildren = async () => {
@@ -318,7 +353,7 @@ export default function ParentDashboard() {
           )}
         </section>
 
-        {unbookedSardChildren.length > 1 && (
+        {bulkBookingStage && unbookedSardChildren.length > 1 && (
           <section className="mb-8 rounded-3xl border border-sky-200 bg-white p-5 shadow-sm" dir="rtl">
             <h2 className="text-xl font-extrabold text-slate-900">
               حجز نفس الموعد لجميع الأبناء
@@ -333,7 +368,7 @@ export default function ParentDashboard() {
                 className="min-h-12 flex-1 rounded-xl border border-slate-300 bg-white px-3"
               >
                 <option value="">اختر موعد الجمعة</option>
-                {bookingSessions.map((session) => (
+                {bulkBookingSessions.map((session) => (
                   <option key={session._id} value={session._id}>
                     {session.title} — {formatDate(session.date)}
                   </option>
@@ -342,7 +377,7 @@ export default function ParentDashboard() {
               <button
                 type="button"
                 onClick={bookSameSessionForChildren}
-                disabled={bulkBookingLoading || !bookingSessions.length}
+                disabled={bulkBookingLoading || !bulkBookingSessions.length}
                 className="min-h-12 rounded-xl bg-emerald-700 px-5 py-3 font-bold text-white disabled:opacity-50"
               >
                 {bulkBookingLoading ? "جارٍ حجز المواعيد..." : "حجز نفس الموعد لجميع الأبناء"}
@@ -481,7 +516,10 @@ export default function ParentDashboard() {
                           ) : <p className="mt-2 text-sm text-slate-600">لم يتم تسجيل نتيجة للتحدي بعد.</p>}
                         </section>
                       )}
-                      {child.competitionCode && !child.sardEvaluated && (
+                      <SardStageProgress student={child} />
+                      {child.competitionCode &&
+                        (typeof child.eligibleStage === "number" ||
+                          !child.sardEvaluated) && (
                         <SardBookingCard
                           student={child}
                           sessions={bookingSessions}

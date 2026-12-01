@@ -1,4 +1,5 @@
 const express = require("express");
+const multer = require("multer");
 const {
   validateBody,
   validateParams,
@@ -7,6 +8,26 @@ const { registerSardStudent } = require("../controllers/sard.controller");
 const { sardRegistrationSchema } = require("../validation/schemas/sard.schema");
 const authMiddleware = require("../middlewares/auth.middleware");
 const roleMiddleware = require("../middlewares/role.middleware");
+const { cloudinaryPdfStorage } = require("../config/cloudinary");
+const {
+  getConfig,
+  updateConfig,
+  uploadStudyPdf,
+  listQuestions,
+  createQuestion,
+  importQuestions,
+  updateQuestion,
+  deleteQuestion,
+  getTeacherStudentStageProfile,
+  submitStageEvaluation,
+  getPublicFinalLeaderboard,
+} = require("../controllers/sardCompetition.controller");
+const {
+  competitionConfigSchema,
+  questionSchema,
+  questionUpdateSchema,
+  stageEvaluationSchema,
+} = require("../validation/schemas/sardCompetition.schema");
 const Joi = require("joi");
 const {
   getSessions,
@@ -27,12 +48,94 @@ router.post("/register", validateBody(sardRegistrationSchema), registerSardStude
 const idParams = Joi.object({
   id: Joi.string().pattern(/^[a-fA-F0-9]{24}$/).required(),
 });
+
+const pdfUpload = multer({
+  storage: cloudinaryPdfStorage,
+  limits: { fileSize: 20 * 1024 * 1024 },
+  fileFilter: (req, file, callback) => {
+    if (file.mimetype !== "application/pdf") {
+      return callback(new Error("Invalid PDF file type."));
+    }
+    return callback(null, true);
+  },
+});
+
+router.get(
+  "/config",
+  authMiddleware,
+  roleMiddleware("SuperAdmin", "Admin", "Teacher", "Student", "Parent"),
+  getConfig,
+);
+router.put(
+  "/config",
+  authMiddleware,
+  roleMiddleware("SuperAdmin", "Admin"),
+  validateBody(competitionConfigSchema),
+  updateConfig,
+);
+router.post(
+  "/config/upload-pdf",
+  authMiddleware,
+  roleMiddleware("SuperAdmin", "Admin"),
+  pdfUpload.single("pdf"),
+  uploadStudyPdf,
+);
+router.get(
+  "/questions",
+  authMiddleware,
+  roleMiddleware("SuperAdmin", "Admin"),
+  listQuestions,
+);
+router.post(
+  "/questions/bulk",
+  authMiddleware,
+  roleMiddleware("SuperAdmin", "Admin"),
+  importQuestions,
+);
+router.post(
+  "/questions",
+  authMiddleware,
+  roleMiddleware("SuperAdmin", "Admin"),
+  validateBody(questionSchema),
+  createQuestion,
+);
+router.patch(
+  "/questions/:id",
+  authMiddleware,
+  roleMiddleware("SuperAdmin", "Admin"),
+  validateParams(idParams),
+  validateBody(questionUpdateSchema),
+  updateQuestion,
+);
+router.delete(
+  "/questions/:id",
+  authMiddleware,
+  roleMiddleware("SuperAdmin", "Admin"),
+  validateParams(idParams),
+  deleteQuestion,
+);
+router.get(
+  "/teacher/student-stage-profile/:code",
+  authMiddleware,
+  roleMiddleware("Teacher", "SuperAdmin", "Admin"),
+  getTeacherStudentStageProfile,
+);
+router.post(
+  "/teacher/stage-evaluation",
+  authMiddleware,
+  roleMiddleware("Teacher", "SuperAdmin", "Admin"),
+  validateBody(stageEvaluationSchema),
+  submitStageEvaluation,
+);
+router.get("/final-leaderboard", getPublicFinalLeaderboard);
+
 const studentIdParams = Joi.object({
   studentId: Joi.string().pattern(/^[a-fA-F0-9]{24}$/).required(),
 });
 const sessionCreateSchema = Joi.object({
   title: Joi.string().trim().min(1).required(),
   date: Joi.date().iso().required(),
+  stage: Joi.number().integer().valid(1, 2, 3).default(1),
   maxBoys: Joi.number().integer().min(0).default(150),
   maxGirls: Joi.number().integer().min(0).default(150),
   isOpen: Joi.boolean().default(true),
@@ -40,6 +143,7 @@ const sessionCreateSchema = Joi.object({
 });
 const sessionUpdateSchema = Joi.object({
   title: Joi.string().trim().min(1),
+  stage: Joi.number().integer().valid(1, 2, 3),
   maxBoys: Joi.number().integer().min(0),
   maxGirls: Joi.number().integer().min(0),
   isOpen: Joi.boolean(),

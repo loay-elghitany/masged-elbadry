@@ -1,6 +1,13 @@
 const mongoose = require("mongoose");
 const User = require("../models/user.model");
 const SardSession = require("../models/sardSession.model");
+const {
+  getCompetitionConfig,
+  getStudentStageState,
+} = require("../utils/sardCompetition");
+const {
+  getFamilyCompetitionProgress,
+} = require("./sardCompetition.controller");
 
 const DEFAULT_SESSION_NOTES =
   "يرجى الحضور قبل صلاة العصر بـ 30 دقيقة وإحضار المصحف.";
@@ -194,6 +201,19 @@ const studentBookingUpdate = async (
 
   const session = await SardSession.findById(sessionId);
   if (!session) return { error: [404, "موعد الجمعة غير موجود."] };
+  const config = await getCompetitionConfig();
+  const stageState = await getStudentStageState(student._id, config);
+  if (
+    typeof stageState.eligibleNextStage !== "number" ||
+    (session.stage || 1) !== stageState.eligibleNextStage
+  ) {
+    return {
+      error: [
+        409,
+        "موعد الجمعة لا يطابق المرحلة المؤهل لها المتسابق.",
+      ],
+    };
+  }
   if (!session.isOpen && !allowClosedSession) {
     return { error: [409, "الحجز لهذا الموعد مغلق حالياً."] };
   }
@@ -329,25 +349,49 @@ const getAvailableSessions = async (req, res, next) => {
           );
     const populatedStudents = await User.populate(students, {
       path: "bookedSessionId",
-      select: "title date notes maxBoys maxGirls isOpen",
+      select: "title date notes maxBoys maxGirls isOpen stage",
     });
+    const config = await getCompetitionConfig();
+    const progressedStudents = await getFamilyCompetitionProgress(
+      populatedStudents,
+      config,
+    );
+    const sessionsWithCounts = sessions.map((session) => {
+      const count = counts.get(String(session._id)) || {};
+      const boys = count.bookedBoysCount || 0;
+      const girls = count.bookedGirlsCount || 0;
+      return {
+        ...session.toObject(),
+        stage: session.stage || 1,
+        bookedBoysCount: boys,
+        bookedGirlsCount: girls,
+        remainingBoys: Math.max(0, session.maxBoys - boys),
+        remainingGirls: Math.max(0, session.maxGirls - girls),
+      };
+    });
+    for (const student of progressedStudents) {
+      student.availableSessions = sessionsWithCounts.filter(
+        (session) => session.stage === student.eligibleNextStage,
+      );
+    }
+    const availableSessionMap = new Map();
+    for (const student of progressedStudents) {
+      for (const session of student.availableSessions) {
+        availableSessionMap.set(String(session._id), session);
+      }
+    }
+    const availableSessions = req.user.role === "Student"
+      ? progressedStudents[0]?.availableSessions || []
+      : [...availableSessionMap.values()].sort(
+          (first, second) => new Date(first.date) - new Date(second.date),
+        );
     res.json({
-      sessions: sessions.map((session) => {
-        const count = counts.get(String(session._id)) || {};
-        const boys = count.bookedBoysCount || 0;
-        const girls = count.bookedGirlsCount || 0;
-        return {
-          ...session.toObject(),
-          bookedBoysCount: boys,
-          bookedGirlsCount: girls,
-          remainingBoys: Math.max(0, session.maxBoys - boys),
-          remainingGirls: Math.max(0, session.maxGirls - girls),
-        };
-      }),
-      students: populatedStudents.map(safeStudent),
+      config,
+      sessions: availableSessions,
+      students: progressedStudents,
       student:
         req.user.role === "Student"
-          ? safeStudent(populatedStudents[0]) || null
+          ? progressedStudents[0] || null
           : null,
     });
   } catch (error) {

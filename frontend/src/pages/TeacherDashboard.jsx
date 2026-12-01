@@ -13,6 +13,72 @@ const parseLocalizedFloat = (value) => {
     .replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 1776);
 };
 
+const refreshStageQuestions = async () => {
+  if (!stageProfile?.student?.competitionCode) return;
+  setSardError("");
+  try {
+    const { data } = await api.get(
+      `/sard/teacher/student-stage-profile/${encodeURIComponent(
+        stageProfile.student.competitionCode,
+      )}`,
+    );
+    setStageProfile(data);
+    setMeaningResults(Array(data.config.stage2MeaningsCount).fill(null));
+    setMutashabihatResults(
+      Array(data.config.stage2MutashabihatCount).fill(null),
+    );
+    setTafsirResults(Array(data.config.stage3QuestionsCount).fill(null));
+  } catch (error) {
+    setSardError(
+      getApiErrorMessage(error, "تعذر تغيير الأسئلة العشوائية."),
+    );
+  }
+};
+
+const submitStageEvaluation = async () => {
+  if (!stageProfile || ![2, 3].includes(stageProfile.eligibleNextStage)) {
+    return;
+  }
+  setSardError("");
+  setSardMessage("");
+  setSardSaving(true);
+  const stage = stageProfile.eligibleNextStage;
+  try {
+    const payload = {
+      studentId: stageProfile.student._id,
+      stage,
+      teacherNote: stageTeacherNote,
+      ...(stage === 2
+        ? { meaningResults, mutashabihatResults }
+        : { tafsirResults }),
+    };
+    await api.post("/sard/teacher/stage-evaluation", payload);
+    const { data } = await api.get(
+      `/sard/teacher/student-stage-profile/${encodeURIComponent(
+        stageProfile.student.competitionCode,
+      )}`,
+    );
+    setStageProfile(data);
+    setMeaningResults(Array(data.config.stage2MeaningsCount).fill(null));
+    setMutashabihatResults(
+      Array(data.config.stage2MutashabihatCount).fill(null),
+    );
+    setTafsirResults(Array(data.config.stage3QuestionsCount).fill(null));
+    setStageTeacherNote("");
+    setSardMessage(
+      stage === 2
+        ? "تم اعتماد نتيجة المرحلة الثانية."
+        : "تم اعتماد نتيجة المرحلة الثالثة.",
+    );
+  } catch (error) {
+    setSardError(
+      getApiErrorMessage(error, "تعذر اعتماد نتيجة المرحلة."),
+    );
+  } finally {
+    setSardSaving(false);
+  }
+};
+
 const attendanceOptions = ["حاضر", "غائب بعذر", "غائب بدون عذر"];
 const gradeOptions = ["10", "9", "8", "7", "6", "5", "4", "3", "2", "1"];
 
@@ -138,6 +204,13 @@ export default function TeacherDashboard() {
   const [sardStudents, setSardStudents] = useState([]);
   const [sardSearch, setSardSearch] = useState("");
   const [sardStudentId, setSardStudentId] = useState("");
+  const [sardCode, setSardCode] = useState("");
+  const [stageProfile, setStageProfile] = useState(null);
+  const [stageProfileLoading, setStageProfileLoading] = useState(false);
+  const [meaningResults, setMeaningResults] = useState([]);
+  const [mutashabihatResults, setMutashabihatResults] = useState([]);
+  const [tafsirResults, setTafsirResults] = useState([]);
+  const [stageTeacherNote, setStageTeacherNote] = useState("");
   const [sardLoading, setSardLoading] = useState(false);
   const [sardSaving, setSardSaving] = useState(false);
   const [sardError, setSardError] = useState("");
@@ -221,6 +294,52 @@ export default function TeacherDashboard() {
       active = false;
     };
   }, [sardMode]);
+
+  useEffect(() => {
+    if (!sardMode || !/^BDR-\d+$/i.test(sardCode.trim())) {
+      setStageProfile(null);
+      setStageProfileLoading(false);
+      return undefined;
+    }
+
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      setStageProfileLoading(true);
+      setSardError("");
+      try {
+        const { data } = await api.get(
+          `/sard/teacher/student-stage-profile/${encodeURIComponent(
+            sardCode.trim().toUpperCase(),
+          )}`,
+        );
+        if (!active) return;
+        setStageProfile(data);
+        setSardStudentId(data.student._id);
+        setMeaningResults(
+          Array(data.config.stage2MeaningsCount).fill(null),
+        );
+        setMutashabihatResults(
+          Array(data.config.stage2MutashabihatCount).fill(null),
+        );
+        setTafsirResults(Array(data.config.stage3QuestionsCount).fill(null));
+        setStageTeacherNote("");
+      } catch (error) {
+        if (active) {
+          setStageProfile(null);
+          setSardError(
+            getApiErrorMessage(error, "تعذر العثور على المتسابق بهذا الكود."),
+          );
+        }
+      } finally {
+        if (active) setStageProfileLoading(false);
+      }
+    }, 350);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [sardMode, sardCode]);
 
   const fetchStudentLessonProgress = async (studentId) => {
     if (!studentId) return null;
@@ -663,6 +782,42 @@ export default function TeacherDashboard() {
   const selectedSardStudent = sardStudents.find(
     (student) => student._id === sardStudentId,
   );
+  const stage2Questions = stageProfile?.randomQuestions || {};
+  const stage2MaxScore =
+    (stageProfile?.config?.stage2MeaningsCount || 0) *
+      (stageProfile?.config?.stage2PointsPerMeaning || 0) +
+    (stageProfile?.config?.stage2MutashabihatCount || 0) *
+      (stageProfile?.config?.stage2PointsPerMutashabih || 0);
+  const stage2LiveScore =
+    meaningResults.filter(Boolean).length *
+      (stageProfile?.config?.stage2PointsPerMeaning || 0) +
+    mutashabihatResults.reduce(
+      (total, result) =>
+        total +
+        (result === "full"
+          ? stageProfile?.config?.stage2PointsPerMutashabih || 0
+          : result === "half"
+            ? (stageProfile?.config?.stage2PointsPerMutashabih || 0) / 2
+            : 0),
+      0,
+    );
+  const stage3MaxScore =
+    (stageProfile?.config?.stage3QuestionsCount || 0) *
+    (stageProfile?.config?.stage3PointsPerQuestion || 0);
+  const stage3LiveScore = tafsirResults.reduce(
+    (total, result) =>
+      total +
+      (result === "full"
+        ? stageProfile?.config?.stage3PointsPerQuestion || 0
+        : result === "half"
+          ? (stageProfile?.config?.stage3PointsPerQuestion || 0) / 2
+          : 0),
+    0,
+  );
+  const hasSardCode = /^BDR-\d+$/i.test(sardCode.trim());
+  const showStage1Form =
+    !hasSardCode ||
+    (!stageProfileLoading && stageProfile?.eligibleNextStage === 1);
 
   const updateSardCount = (field, amount) => {
     const typeByCount = {
@@ -712,6 +867,8 @@ export default function TeacherDashboard() {
   const clearSardContestant = () => {
     setSardStudentId("");
     setSardSearch("");
+    setSardCode("");
+    setStageProfile(null);
     resetSardEvaluationDraft();
   };
 
@@ -745,6 +902,28 @@ export default function TeacherDashboard() {
           ? "تم حفظ المشاركة التشجيعية بنجاح."
           : "تم حفظ نتيجة المتسابق بنجاح.",
       );
+      if (sardCode.trim()) {
+        try {
+          const { data } = await api.get(
+            `/sard/teacher/student-stage-profile/${encodeURIComponent(
+              sardCode.trim().toUpperCase(),
+            )}`,
+          );
+          setStageProfile(data);
+          setMeaningResults(Array(data.config.stage2MeaningsCount).fill(null));
+          setMutashabihatResults(
+            Array(data.config.stage2MutashabihatCount).fill(null),
+          );
+          setTafsirResults(Array(data.config.stage3QuestionsCount).fill(null));
+        } catch (refreshError) {
+          setSardError(
+            getApiErrorMessage(
+              refreshError,
+              "تم الحفظ، لكن تعذر تحديث حالة تأهل المتسابق.",
+            ),
+          );
+        }
+      }
       setSardCounts({
         hesitationCount: 0,
         alertCount: 0,
@@ -828,7 +1007,10 @@ export default function TeacherDashboard() {
             {sardError && <p role="alert" className="rounded-2xl bg-rose-50 p-4 font-semibold text-rose-800">{sardError}</p>}
             {sardMessage && <p role="status" className="rounded-2xl bg-emerald-50 p-4 font-semibold text-emerald-800">{sardMessage}</p>}
 
-            <section className="rounded-3xl border border-emerald-100 bg-white p-5 shadow-sm sm:p-7">
+            <section
+              hidden={!showStage1Form}
+              className="rounded-3xl border border-emerald-100 bg-white p-5 shadow-sm sm:p-7"
+            >
               <p className="mb-3 text-sm font-bold text-slate-600">نوع التقييم</p>
               <div className="grid gap-3 sm:grid-cols-2" role="group" aria-label="نوع تقييم السرد">
                 {[
@@ -856,7 +1038,18 @@ export default function TeacherDashboard() {
             </section>
 
             <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-4 md:grid-cols-3">
+                <label className="space-y-2 text-sm font-bold text-slate-700">
+                  كود المسابقة
+                  <input
+                    type="search"
+                    value={sardCode}
+                    onChange={(event) => setSardCode(event.target.value)}
+                    placeholder="BDR-413"
+                    className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base font-normal"
+                    dir="ltr"
+                  />
+                </label>
                 <label className="space-y-2 text-sm font-bold text-slate-700">
                   البحث بكود المسابقة أو اسم الطالب
                   <input
@@ -877,6 +1070,11 @@ export default function TeacherDashboard() {
                         resetSardEvaluationDraft();
                       }
                       setSardStudentId(event.target.value);
+                      setSardCode(
+                        sardStudents.find(
+                          (student) => student._id === event.target.value,
+                        )?.competitionCode || "",
+                      );
                     }}
                     className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base"
                   >
@@ -917,12 +1115,307 @@ export default function TeacherDashboard() {
                 </div>
               )}
               {sardLoading && <p className="mt-3 text-sm text-slate-500">جارٍ تحميل بيانات المسابقة...</p>}
+              {stageProfileLoading && (
+                <p role="status" className="mt-3 text-sm font-bold text-sky-800">
+                  جارٍ تحميل مرحلة المتسابق...
+                </p>
+              )}
               {!sardLoading && sardStudents.length === 0 && (
                 <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">لا يوجد متسابقون مسجلون في المسابقة حتى الآن.</p>
               )}
             </section>
 
-            {sardCompletionStatus === "incomplete" && (
+            {stageProfile && (
+              <section className="rounded-3xl border-2 border-emerald-200 bg-emerald-50 p-5 shadow-sm sm:p-7">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-bold text-emerald-800">حالة مراحل المتسابق</p>
+                    <h2 className="mt-1 text-xl font-black text-slate-950">
+                      {stageProfile.student.competitionCode} —{" "}
+                      {stageProfile.student.firstName} {stageProfile.student.lastName}
+                    </h2>
+                  </div>
+                  <span className="rounded-full bg-white px-4 py-2 text-sm font-extrabold text-emerald-900">
+                    {stageProfile.eligibleNextStage === "completed"
+                      ? "اكتملت المراحل"
+                      : stageProfile.eligibleNextStage === "eliminated"
+                        ? "لم يتأهل للمرحلة التالية"
+                        : `التقييم التالي: المرحلة ${stageProfile.eligibleNextStage}`}
+                  </span>
+                </div>
+                <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                  {[
+                    ["المرحلة الأولى - السرد", stageProfile.stageProgress.stage1],
+                    ["المرحلة الثانية - المعاني", stageProfile.stageProgress.stage2],
+                    ["المرحلة الثالثة - التفسير", stageProfile.stageProgress.stage3],
+                  ].map(([label, result]) => (
+                    <div key={label} className="rounded-xl bg-white p-3 text-sm">
+                      <p className="font-bold">{label}</p>
+                      <p className="mt-1 text-slate-600">
+                        {!result.evaluated
+                          ? "قيد الانتظار"
+                          : result.passed
+                            ? "مؤهل"
+                            : "لم يتأهل"}
+                        {result.finalScore !== null &&
+                          result.finalScore !== undefined &&
+                          ` — ${result.finalScore} / ${result.maxScore}`}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {stageProfile?.eligibleNextStage === "eliminated" && (
+              <p role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 p-5 font-bold text-amber-950">
+                لم يحقق المتسابق حد التأهل ({stageProfile.stage1?.passed
+                  ? stageProfile.config.stage2PassScore
+                  : stageProfile.config.stage1PassScore}) لدخول المرحلة التالية.
+              </p>
+            )}
+            {stageProfile?.eligibleNextStage === "completed" && (
+              <p role="status" className="rounded-2xl border border-emerald-300 bg-emerald-50 p-5 font-bold text-emerald-950">
+                أتمّ المتسابق جميع المراحل المفعّلة في المسابقة.
+              </p>
+            )}
+
+            {stageProfile?.eligibleNextStage === 2 && (
+              <section className="space-y-5 rounded-3xl border border-emerald-200 bg-white p-5 shadow-sm sm:p-7">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-2xl font-black text-slate-900">
+                      المرحلة الثانية: معاني الكلمات والمتشابهات
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-600">
+                      أظهر الإجابة للمعلم فقط، ثم سجّل نتيجة الأداء الشفهي.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={refreshStageQuestions}
+                    className="min-h-11 rounded-xl border border-emerald-700 px-4 py-2 font-bold text-emerald-900"
+                  >
+                    تغيير الأسئلة العشوائية
+                  </button>
+                </div>
+                {stage2Questions.meaning?.length !==
+                  stageProfile.config.stage2MeaningsCount ||
+                stage2Questions.mutashabih?.length !==
+                  stageProfile.config.stage2MutashabihatCount ? (
+                  <p role="alert" className="rounded-xl bg-amber-50 p-4 font-bold text-amber-900">
+                    بنك الأسئلة لا يحتوي على العدد المطلوب لهذه المرحلة؛ يرجى إبلاغ الإدارة.
+                  </p>
+                ) : (
+                  <>
+                    <div className="space-y-3">
+                      <h3 className="text-lg font-extrabold">معاني الكلمات</h3>
+                      {stage2Questions.meaning.map((question, index) => (
+                        <article key={question._id} className="rounded-2xl border border-slate-200 p-4">
+                          <p className="text-lg font-bold">{index + 1}. {question.questionText}</p>
+                          {question.options?.length > 0 && (
+                            <p className="mt-2 text-sm text-slate-600">
+                              الخيارات: {question.options.join(" — ")}
+                            </p>
+                          )}
+                          <p className="mt-3 rounded-xl bg-emerald-50 p-3 font-extrabold text-emerald-900">
+                            الإجابة النموذجية: {question.correctAnswer}
+                          </p>
+                          <div className="mt-3 grid grid-cols-2 gap-3">
+                            {[
+                              [true, "✓ صح"],
+                              [false, "✗ خطأ"],
+                            ].map(([value, label]) => (
+                              <button
+                                key={String(value)}
+                                type="button"
+                                aria-pressed={meaningResults[index] === value}
+                                onClick={() =>
+                                  setMeaningResults((current) =>
+                                    current.map((result, itemIndex) =>
+                                      itemIndex === index ? value : result,
+                                    ),
+                                  )
+                                }
+                                className={`min-h-14 rounded-xl text-lg font-black ${
+                                  meaningResults[index] === value
+                                    ? value
+                                      ? "bg-emerald-700 text-white"
+                                      : "bg-rose-700 text-white"
+                                    : "border border-slate-300 bg-white"
+                                }`}
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                    <div className="space-y-3">
+                      <h3 className="text-lg font-extrabold">المتشابهات</h3>
+                      {stage2Questions.mutashabih.map((question, index) => (
+                        <article key={question._id} className="rounded-2xl border border-slate-200 p-4">
+                          <p className="text-lg font-bold">{index + 1}. {question.questionText}</p>
+                          <p className="mt-3 rounded-xl bg-emerald-50 p-3 font-extrabold text-emerald-900">
+                            الإجابة / الإكمال: {question.correctAnswer}
+                          </p>
+                          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                            {[
+                              ["full", "إتقان تام (الدرجة الكاملة)"],
+                              ["half", "تردد / نصف الدرجة"],
+                              ["zero", "خطأ (0)"],
+                            ].map(([value, label]) => (
+                              <button
+                                key={value}
+                                type="button"
+                                aria-pressed={mutashabihatResults[index] === value}
+                                onClick={() =>
+                                  setMutashabihatResults((current) =>
+                                    current.map((result, itemIndex) =>
+                                      itemIndex === index ? value : result,
+                                    ),
+                                  )
+                                }
+                                className={`min-h-14 rounded-xl px-2 text-sm font-extrabold ${
+                                  mutashabihatResults[index] === value
+                                    ? "bg-emerald-700 text-white"
+                                    : "border border-slate-300 bg-white"
+                                }`}
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                    <p className="rounded-2xl bg-slate-900 p-4 text-center text-2xl font-black text-white" aria-live="polite">
+                      الدرجة الحية: {stage2LiveScore} / {stage2MaxScore}
+                    </p>
+                    <label className="block space-y-2 text-sm font-bold">
+                      ملاحظة المعلم (اختياري)
+                      <textarea
+                        rows="3"
+                        value={stageTeacherNote}
+                        onChange={(event) => setStageTeacherNote(event.target.value)}
+                        className="w-full rounded-xl border border-slate-300 px-4 py-3 font-normal"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      disabled={
+                        sardSaving ||
+                        meaningResults.some((result) => result === null) ||
+                        mutashabihatResults.some((result) => result === null) ||
+                        stage2Questions.meaning?.length !==
+                          stageProfile.config.stage2MeaningsCount ||
+                        stage2Questions.mutashabih?.length !==
+                          stageProfile.config.stage2MutashabihatCount
+                      }
+                      onClick={submitStageEvaluation}
+                      className="min-h-14 w-full rounded-2xl bg-emerald-800 px-5 py-4 text-lg font-black text-white disabled:opacity-50"
+                    >
+                      {sardSaving ? "جارٍ اعتماد النتيجة..." : "اعتماد نتيجة المرحلة الثانية"}
+                    </button>
+                  </>
+                )}
+              </section>
+            )}
+
+            {stageProfile?.eligibleNextStage === 3 && (
+              <section className="space-y-5 rounded-3xl border border-sky-200 bg-white p-5 shadow-sm sm:p-7">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="text-2xl font-black text-slate-900">
+                    المرحلة الثالثة: التفسير ومعاني الآيات
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={refreshStageQuestions}
+                    className="min-h-11 rounded-xl border border-sky-700 px-4 py-2 font-bold text-sky-900"
+                  >
+                    تغيير الأسئلة العشوائية
+                  </button>
+                </div>
+                {stageProfile.randomQuestions.tafsir?.length !==
+                stageProfile.config.stage3QuestionsCount ? (
+                  <p role="alert" className="rounded-xl bg-amber-50 p-4 font-bold text-amber-900">
+                    بنك الأسئلة لا يحتوي على العدد المطلوب لهذه المرحلة؛ يرجى إبلاغ الإدارة.
+                  </p>
+                ) : (
+                  <>
+                    {stageProfile.randomQuestions.tafsir.map((question, index) => (
+                      <article key={question._id} className="rounded-2xl border border-slate-200 p-4">
+                        <p className="text-lg font-bold">{index + 1}. {question.surahName && `${question.surahName} — `}{question.questionText}</p>
+                        <p className="mt-3 rounded-xl bg-emerald-50 p-3 font-extrabold text-emerald-900">
+                          الإجابة النموذجية: {question.correctAnswer}
+                        </p>
+                        <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                          {[
+                            ["full", "كامل"],
+                            ["half", "نصف الدرجة"],
+                            ["zero", "صفر"],
+                          ].map(([value, label]) => (
+                            <button
+                              key={value}
+                              type="button"
+                              aria-pressed={tafsirResults[index] === value}
+                              onClick={() =>
+                                setTafsirResults((current) =>
+                                  current.map((result, itemIndex) =>
+                                    itemIndex === index ? value : result,
+                                  ),
+                                )
+                              }
+                              className={`min-h-14 rounded-xl text-base font-extrabold ${
+                                tafsirResults[index] === value
+                                  ? "bg-sky-700 text-white"
+                                  : "border border-slate-300 bg-white"
+                              }`}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                      </article>
+                    ))}
+                    <p className="rounded-2xl bg-slate-900 p-4 text-center text-2xl font-black text-white" aria-live="polite">
+                      الدرجة الحية: {stage3LiveScore} / {stage3MaxScore}
+                    </p>
+                    <label className="block space-y-2 text-sm font-bold">
+                      ملاحظة المعلم (اختياري)
+                      <textarea
+                        rows="3"
+                        value={stageTeacherNote}
+                        onChange={(event) => setStageTeacherNote(event.target.value)}
+                        className="w-full rounded-xl border border-slate-300 px-4 py-3 font-normal"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      disabled={
+                        sardSaving ||
+                        tafsirResults.some((result) => result === null) ||
+                        stageProfile.randomQuestions.tafsir?.length !==
+                          stageProfile.config.stage3QuestionsCount
+                      }
+                      onClick={submitStageEvaluation}
+                      className="min-h-14 w-full rounded-2xl bg-sky-800 px-5 py-4 text-lg font-black text-white disabled:opacity-50"
+                    >
+                      {sardSaving ? "جارٍ اعتماد النتيجة..." : "اعتماد نتيجة المرحلة الثالثة"}
+                    </button>
+                  </>
+                )}
+              </section>
+            )}
+
+            {stageProfile?.eligibleNextStage === 1 && (
+              <p role="status" className="rounded-xl bg-sky-50 p-4 text-sm font-bold text-sky-900">
+                المتسابق مؤهل لتقييم المرحلة الأولى. نموذج السرد الأصلي أدناه.
+              </p>
+            )}
+
+            {sardCompletionStatus === "incomplete" && showStage1Form && (
               <section className="space-y-5 rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-5 shadow-sm sm:p-7">
                 <div>
                   <h2 className="text-xl font-extrabold text-amber-950">تقدير المشاركة</h2>
@@ -971,7 +1464,7 @@ export default function TeacherDashboard() {
               </section>
             )}
 
-            {sardCompletionStatus === "completed" && (
+            {sardCompletionStatus === "completed" && showStage1Form && (
               <>
             <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
               <div className="mb-5 text-center">

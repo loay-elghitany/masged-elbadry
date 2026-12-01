@@ -1,0 +1,35 @@
+const mongoose = require("mongoose");
+
+const SardQuestionSchema = new mongoose.Schema(
+  {
+    stage: {
+      type: Number,
+      enum: [2, 3],
+      required: true,
+    },
+    category: {
+      type: String,
+      enum: ["meaning", "mutashabih", "tafsir"],
+      required: true,
+    },
+    surahName: { type: String, default: "", trim: true },
+    questionText: { type: String, required: true, trim: true },
+    options: [{ type: String, trim: true }],
+    correctAnswer: { type: String, required: true, trim: true },
+    isActive: { type: Boolean, default: true },
+  },
+  { timestamps: true },
+);
+
+SardQuestionSchema.pre("validate", function () {
+  if (
+    (this.stage === 2 && this.category === "tafsir") ||
+    (this.stage === 3 && this.category !== "tafsir")
+  ) {
+    this.invalidate("category", "Question category does not match its stage.");
+  }
+});
+
+SardQuestionSchema.index({ stage: 1, category: 1, isActive: 1 });
+
+module.exports = mongoose.model("SardQuestion", SardQuestionSchema);

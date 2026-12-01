@@ -5,6 +5,7 @@ const SardEvaluation = require("../models/sardEvaluation.model");
 const SystemSettings = require("../models/systemSettings.model");
 const juzAmmaSurahs = require("../utils/juzAmmaSurahs");
 const normalizePhone = require("../utils/normalizePhone");
+const { getCompetitionConfig } = require("../utils/sardCompetition");
 
 const normalizeName = (name) =>
   String(name || "")
@@ -318,7 +319,13 @@ const registerSardStudent = async (req, res, next) => {
 
 const getSardSettings = async (req, res, next) => {
   try {
-    res.json({ settings: await getSettings() });
+    const [settings, config] = await Promise.all([
+      getSettings(),
+      getCompetitionConfig(),
+    ]);
+    res.json({
+      settings: { ...settings, maxScore: config.stage1MaxScore },
+    });
   } catch (error) {
     next(error);
   }
@@ -338,10 +345,18 @@ const updateSardSettings = async (req, res, next) => {
       settings[field] = value;
     }
 
+    const config = await getCompetitionConfig();
+    const passRatio = config.stage1PassScore / config.stage1MaxScore;
+    config.stage1MaxScore = settings.maxScore;
+    config.stage1PassScore = Number(
+      (settings.maxScore * passRatio).toFixed(2),
+    );
+
     let systemSettings = await SystemSettings.findOne();
     if (!systemSettings) systemSettings = new SystemSettings();
     systemSettings.sardSettings = settings;
     await systemSettings.save();
+    await config.save();
     return res.json({ success: true, settings });
   } catch (error) {
     return next(error);
@@ -515,7 +530,10 @@ const createSardEvaluation = async (req, res, next) => {
     }
 
     const teacherName = `${req.user.firstName || ""} ${req.user.lastName || ""}`.trim();
-    const settings = completionStatus === "completed" ? await getSettings() : null;
+    const [settings, competitionConfig] =
+      completionStatus === "completed"
+        ? await Promise.all([getSettings(), getCompetitionConfig()])
+        : [null, null];
     const evaluation = await SardEvaluation.create({
       studentId,
       teacherId: req.user._id,
@@ -533,7 +551,7 @@ const createSardEvaluation = async (req, res, next) => {
             maxScore: null,
           }
         : {
-            maxScore: settings.maxScore,
+            maxScore: competitionConfig.stage1MaxScore,
             hesitationCount: counts[0],
             alertCount: counts[1],
             correctionCount: counts[2],

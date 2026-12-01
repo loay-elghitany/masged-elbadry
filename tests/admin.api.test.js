@@ -140,6 +140,68 @@ describe("POST /api/admin/users", () => {
   });
 });
 
+describe("PUT /api/admin/users/students/:id", () => {
+  it("updates a Sard student with a .local email and accepts optional blank fields", async () => {
+    const student = await User.create({
+      firstName: "Sard",
+      lastName: "Student",
+      email: "student.115@albadri.local",
+      password: "studentpass123",
+      role: "Student",
+      competitionCode: "BDR-115",
+      phone: "01123456789",
+      parentPhone: "01112223334",
+      ageOrGrade: "10",
+      gender: "male",
+    });
+
+    const response = await request(app)
+      .put(`/api/admin/users/students/${student._id}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        firstName: "Updated",
+        email: "student.115@albadri.local",
+        phone: "01",
+        parentPhone: null,
+        ageOrGrade: "",
+        gender: "",
+        groupId: null,
+        competitionCode: "BDR-115",
+        password: "",
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body.user.email).toBe("student.115@albadri.local");
+    expect(response.body.user.phone).toBe("01");
+    expect(response.body.user.parentPhone).toBe("01112223334");
+    expect(response.body.user.ageOrGrade).toBe("");
+    expect(response.body.user.gender).toBe("");
+
+    const updatedStudent = await User.findById(student._id);
+    expect(await updatedStudent.comparePassword("studentpass123")).toBe(true);
+  });
+
+  it("returns an Arabic validation reason for an invalid email", async () => {
+    const student = await User.create({
+      firstName: "Sard",
+      lastName: "Student",
+      email: "student.116@albadri.local",
+      password: "studentpass123",
+      role: "Student",
+      competitionCode: "BDR-116",
+    });
+
+    const response = await request(app)
+      .put(`/api/admin/users/students/${student._id}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ email: "not-an-email" });
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toContain("البريد الإلكتروني");
+    expect(response.body.message).toContain("غير صحيحة");
+  });
+});
+
 describe("POST /api/admin/grant-points-all", () => {
   it("should grant points to all students", async () => {
     const teacher = new User({

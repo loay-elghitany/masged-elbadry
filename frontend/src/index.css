@@ -13,6 +13,23 @@ a {
 }
 
 @media print {
+  body.sard-certificate-printing * {
+    visibility: hidden !important;
+  }
+
+  body.sard-certificate-printing .sard-certificate-sheet,
+  body.sard-certificate-printing .sard-certificate-sheet * {
+    visibility: visible !important;
+  }
+
+  body.sard-certificate-printing .sard-certificate-sheet {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    min-height: 100vh !important;
+    border: 10px double #d97706 !important;
+  }
+
   body.sard-door-printing * {
     visibility: hidden !important;
   }

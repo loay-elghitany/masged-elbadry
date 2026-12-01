@@ -4,6 +4,7 @@ const SardSessionSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true },
     date: { type: Date, required: true },
+    stage: { type: Number, enum: [1, 2, 3], default: 1 },
     maxBoys: { type: Number, default: 150, min: 0 },
     maxGirls: { type: Number, default: 150, min: 0 },
     isOpen: { type: Boolean, default: true },

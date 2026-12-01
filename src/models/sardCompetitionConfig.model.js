@@ -1,0 +1,49 @@
+const mongoose = require("mongoose");
+
+const { Schema } = mongoose;
+
+const SardCompetitionConfigSchema = new Schema(
+  {
+    _id: {
+      type: String,
+      default: "sard-competition",
+    },
+    stage1MaxScore: { type: Number, default: 560, min: 1 },
+    stage1PassScore: { type: Number, default: 500, min: 0 },
+    stage2Enabled: { type: Boolean, default: true },
+    stage2PdfUrl: { type: String, default: "" },
+    stage2PdfTitle: {
+      type: String,
+      default: "حقيبة المرحلة الثانية: معاني كلمات جزء عمّ والمتشابهات",
+    },
+    stage2MeaningsCount: { type: Number, default: 15, min: 1 },
+    stage2PointsPerMeaning: { type: Number, default: 2, min: 0 },
+    stage2MutashabihatCount: { type: Number, default: 2, min: 1 },
+    stage2PointsPerMutashabih: { type: Number, default: 10, min: 0 },
+    stage2PassScore: { type: Number, default: 40, min: 0 },
+    stage3Enabled: { type: Boolean, default: true },
+    stage3PdfUrl: { type: String, default: "" },
+    stage3PdfTitle: {
+      type: String,
+      default: "حقيبة المرحلة الثالثة: التفسير ومعاني آيات جزء عمّ",
+    },
+    stage3QuestionsCount: { type: Number, default: 5, min: 1 },
+    stage3PointsPerQuestion: { type: Number, default: 10, min: 0 },
+    finalRankingMode: {
+      type: String,
+      enum: ["stage2_plus_stage3", "all_stages"],
+      default: "stage2_plus_stage3",
+    },
+    honorsTopCount: { type: Number, default: 30, min: 1 },
+    ceremonyNote: {
+      type: String,
+      default: "مبارك! تم ترشيحك للتكريم في الحفل الختامي لمسابقة مسجد البدري.",
+    },
+  },
+  { timestamps: true },
+);
+
+module.exports = mongoose.model(
+  "SardCompetitionConfig",
+  SardCompetitionConfigSchema,
+);

@@ -16,6 +16,13 @@ export default function SardBookingCard({
   onRefresh,
   onGenderChange,
 }) {
+  const eligibleStage =
+    student.eligibleStage !== undefined
+      ? student.eligibleStage
+      : student.sardEvaluated
+        ? null
+        : 1;
+  const stageSessions = student.availableSessions || sessions;
   const [gender, setGender] = useState(student.gender || "");
   const [sessionId, setSessionId] = useState("");
   const [changingBooking, setChangingBooking] = useState(false);
@@ -28,12 +35,12 @@ export default function SardBookingCard({
   }, [student.gender]);
 
   useEffect(() => {
-    const firstAvailable = sessions.find((session) =>
+    const firstAvailable = stageSessions.find((session) =>
       gender === "female"
         ? session.remainingGirls > 0
         : session.remainingBoys > 0,
     );
-    const selected = sessions.find((session) => session._id === sessionId);
+    const selected = stageSessions.find((session) => session._id === sessionId);
     const selectedRemaining =
       gender === "female"
         ? selected?.remainingGirls
@@ -41,13 +48,17 @@ export default function SardBookingCard({
     if (!selected || (gender && selectedRemaining === 0)) {
       setSessionId(firstAvailable?._id || "");
     }
-  }, [gender, sessions, sessionId]);
+  }, [gender, stageSessions, sessionId]);
 
   const bookedSession =
     student.bookedSessionId && typeof student.bookedSessionId === "object"
       ? student.bookedSessionId
       : null;
-  const isBooked = Boolean(student.bookedSessionId);
+  const hasBooking = Boolean(student.bookedSessionId);
+  const isBooked =
+    hasBooking &&
+    (eligibleStage === null ||
+      (bookedSession?.stage || 1) === eligibleStage);
 
   const chooseGender = (value) => {
     setGender(value);
@@ -98,13 +109,15 @@ export default function SardBookingCard({
     }
   };
 
-  if (student.sardEvaluated) return null;
+  if (!eligibleStage || ![1, 2, 3].includes(eligibleStage)) return null;
 
   return (
     <section className="rounded-3xl border border-sky-200 bg-white p-5 shadow-sm" dir="rtl">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h3 className="text-lg font-extrabold text-slate-900">موعد مسابقة سرد جزء عمّ</h3>
+          <h3 className="text-lg font-extrabold text-slate-900">
+            حجز موعد المرحلة {eligibleStage} — مسابقة سرد جزء عمّ
+          </h3>
           <p className="mt-1 text-sm text-slate-600">
             {student.firstName} {student.lastName}
             {student.competitionCode ? ` — ${student.competitionCode}` : ""}
@@ -180,11 +193,11 @@ export default function SardBookingCard({
             </div>
           )}
 
-          {sessions.length ? (
+          {stageSessions.length ? (
             <fieldset>
               <legend className="mb-2 text-sm font-bold text-slate-700">المواعيد المتاحة</legend>
               <div className="grid gap-2 sm:grid-cols-2">
-                {sessions.map((session) => {
+                {stageSessions.map((session) => {
                   const remaining =
                     gender === "female"
                       ? session.remainingGirls

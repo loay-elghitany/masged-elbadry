@@ -1,0 +1,50 @@
+const mongoose = require("mongoose");
+
+const { Schema } = mongoose;
+
+const SardAdvancedEvaluationSchema = new Schema(
+  {
+    studentId: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    stage: {
+      type: Number,
+      enum: [2, 3],
+      required: true,
+    },
+    evaluatedBy: {
+      teacherId: {
+        type: Schema.Types.ObjectId,
+        ref: "User",
+        required: true,
+      },
+      name: { type: String, required: true, trim: true },
+    },
+    breakdown: {
+      meaningsCorrect: { type: Number, default: 0, min: 0 },
+      meaningsTotal: { type: Number, default: 0, min: 0 },
+      meaningsScore: { type: Number, default: 0, min: 0 },
+      mutashabihatScores: [{ type: Number, min: 0 }],
+      mutashabihatScore: { type: Number, default: 0, min: 0 },
+      tafsirScores: [{ type: Number, min: 0 }],
+      tafsirScore: { type: Number, default: 0, min: 0 },
+    },
+    finalScore: { type: Number, required: true, min: 0 },
+    maxScore: { type: Number, required: true, min: 0 },
+    passed: { type: Boolean, default: false },
+    teacherNote: { type: String, default: "", trim: true, maxlength: 2000 },
+  },
+  { timestamps: true },
+);
+
+SardAdvancedEvaluationSchema.index(
+  { studentId: 1, stage: 1 },
+  { unique: true },
+);
+
+module.exports = mongoose.model(
+  "SardAdvancedEvaluation",
+  SardAdvancedEvaluationSchema,
+);

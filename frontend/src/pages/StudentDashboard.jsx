@@ -7,6 +7,7 @@ import Navbar from "../components/Navbar";
 import AnnouncementsBanner from "../components/AnnouncementsBanner";
 import PointsSystemGuide from "../components/PointsSystemGuide";
 import SardBookingCard from "../components/SardBookingCard";
+import SardStageProgress from "../components/SardStageProgress";
 import { getSardMistakePresentation } from "../utils/sardMistakes";
 
 const rankConfig = [
@@ -609,7 +610,9 @@ export default function StudentDashboard() {
                 </span>
               )}
             </div>
-            {!dashboard.student.sardEvaluated && (
+            <SardStageProgress student={dashboard.student} />
+            {(typeof dashboard.student.eligibleStage === "number" ||
+              !dashboard.student.sardEvaluated) && (
               <div className="mt-5">
                 <SardBookingCard
                   student={dashboard.student}

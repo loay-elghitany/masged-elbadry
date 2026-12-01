@@ -311,6 +311,10 @@ const updateStudent = async (req, res, next) => {
       lastName,
       email,
       phone,
+      parentPhone,
+      ageOrGrade,
+      gender,
+      competitionCode,
       password,
       teacherId,
       groupId,
@@ -327,7 +331,7 @@ const updateStudent = async (req, res, next) => {
 
     applyIfPresent(student, "firstName", firstName);
     applyIfPresent(student, "lastName", lastName);
-    if (email !== undefined && email !== "") {
+    if (email !== undefined && email !== null && email !== "") {
       const normalizedEmail = String(email).trim().toLowerCase();
       if (normalizedEmail !== student.email) {
         const duplicateUser = await User.findOne({
@@ -347,7 +351,13 @@ const updateStudent = async (req, res, next) => {
       student.email = normalizedEmail;
     }
     applyIfPresent(student, "phone", phone);
-    if (password !== undefined && password !== "") {
+    applyIfPresent(student, "parentPhone", parentPhone);
+    applyIfPresent(student, "ageOrGrade", ageOrGrade);
+    applyIfPresent(student, "gender", gender);
+    applyIfPresent(student, "competitionCode", competitionCode, {
+      skipEmpty: true,
+    });
+    if (password !== undefined && password !== null && password !== "") {
       student.password = password;
     }
 

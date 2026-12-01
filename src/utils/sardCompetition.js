@@ -1,0 +1,179 @@
+const User = require("../models/user.model");
+const SardEvaluation = require("../models/sardEvaluation.model");
+const SardAdvancedEvaluation = require("../models/sardAdvancedEvaluation.model");
+const SardCompetitionConfig = require("../models/sardCompetitionConfig.model");
+
+const getCompetitionConfig = async () =>
+  SardCompetitionConfig.findByIdAndUpdate(
+    "sard-competition",
+    { $setOnInsert: { _id: "sard-competition" } },
+    { new: true, upsert: true, setDefaultsOnInsert: true },
+  );
+
+const normalizeStage1Score = (evaluation, config) => {
+  if (
+    !evaluation ||
+    evaluation.completionStatus === "incomplete" ||
+    !Number.isFinite(evaluation.finalScore) ||
+    !Number.isFinite(evaluation.maxScore) ||
+    evaluation.maxScore <= 0
+  ) {
+    return null;
+  }
+  return (evaluation.finalScore / evaluation.maxScore) * config.stage1MaxScore;
+};
+
+const getStudentStageState = async (studentId, config) => {
+  const competitionConfig = config || (await getCompetitionConfig());
+  const [stage1, advanced] = await Promise.all([
+    SardEvaluation.findOne({ studentId }).sort({ createdAt: -1 }).lean(),
+    SardAdvancedEvaluation.find({ studentId }).lean(),
+  ]);
+  const stage2 = advanced.find((evaluation) => evaluation.stage === 2) || null;
+  const stage3 = advanced.find((evaluation) => evaluation.stage === 3) || null;
+  const normalizedStage1Score = normalizeStage1Score(stage1, competitionConfig);
+  const stage1Passed =
+    normalizedStage1Score !== null &&
+    normalizedStage1Score >= competitionConfig.stage1PassScore;
+  const stage2Passed = Boolean(stage2?.passed);
+
+  let eligibleNextStage;
+  if (!stage1) {
+    eligibleNextStage = 1;
+  } else if (!stage1Passed) {
+    eligibleNextStage = "eliminated";
+  } else if (competitionConfig.stage2Enabled && !stage2) {
+    eligibleNextStage = 2;
+  } else if (competitionConfig.stage2Enabled && !stage2Passed) {
+    eligibleNextStage = "eliminated";
+  } else if (competitionConfig.stage3Enabled && !stage3) {
+    eligibleNextStage = 3;
+  } else {
+    eligibleNextStage = "completed";
+  }
+
+  return {
+    stage1: stage1
+      ? {
+          ...stage1,
+          passed: stage1Passed,
+          normalizedScore: normalizedStage1Score,
+        }
+      : null,
+    stage2,
+    stage3,
+    eligibleNextStage,
+    stageProgress: {
+      stage1: {
+        evaluated: Boolean(stage1),
+        finalScore: stage1?.finalScore ?? null,
+        maxScore: stage1?.maxScore ?? null,
+        normalizedScore: normalizedStage1Score,
+        passed: stage1Passed,
+      },
+      stage2: {
+        evaluated: Boolean(stage2),
+        finalScore: stage2?.finalScore ?? null,
+        maxScore: stage2?.maxScore ?? null,
+        passed: stage2Passed,
+      },
+      stage3: {
+        evaluated: Boolean(stage3),
+        finalScore: stage3?.finalScore ?? null,
+        maxScore: stage3?.maxScore ?? null,
+        passed: Boolean(stage3),
+      },
+    },
+  };
+};
+
+const getFinalLeaderboard = async (config) => {
+  const competitionConfig = config || (await getCompetitionConfig());
+  const students = await User.find({
+    role: "Student",
+    competitionCode: { $exists: true, $ne: "" },
+  })
+    .select("firstName lastName competitionCode")
+    .lean();
+  if (!students.length) return [];
+
+  const studentIds = students.map((student) => student._id);
+  const [stage1Evaluations, advancedEvaluations] = await Promise.all([
+    SardEvaluation.find({ studentId: { $in: studentIds } })
+      .sort({ createdAt: -1 })
+      .lean(),
+    SardAdvancedEvaluation.find({ studentId: { $in: studentIds } }).lean(),
+  ]);
+  const latestStage1ByStudent = new Map();
+  for (const evaluation of stage1Evaluations) {
+    const id = String(evaluation.studentId);
+    if (!latestStage1ByStudent.has(id)) latestStage1ByStudent.set(id, evaluation);
+  }
+  const advancedByStudent = new Map();
+  for (const evaluation of advancedEvaluations) {
+    const id = String(evaluation.studentId);
+    if (!advancedByStudent.has(id)) advancedByStudent.set(id, {});
+    advancedByStudent.get(id)[`stage${evaluation.stage}`] = evaluation;
+  }
+
+  const qualified = students.flatMap((student) => {
+    const id = String(student._id);
+    const stage1 = latestStage1ByStudent.get(id);
+    const advanced = advancedByStudent.get(id) || {};
+    const stage2 = advanced.stage2;
+    const stage3 = advanced.stage3;
+    const stage1Score = normalizeStage1Score(stage1, competitionConfig);
+    if (
+      stage1Score === null ||
+      stage1Score < competitionConfig.stage1PassScore ||
+      (competitionConfig.stage2Enabled && (!stage2 || !stage2.passed)) ||
+      (competitionConfig.stage3Enabled && !stage3)
+    ) {
+      return [];
+    }
+
+    const stage2Score = stage2?.finalScore || 0;
+    const stage3Score = stage3?.finalScore || 0;
+    const totalScore =
+      competitionConfig.finalRankingMode === "all_stages"
+        ? stage1Score + stage2Score + stage3Score
+        : stage2Score + stage3Score;
+
+    return [
+      {
+        _id: student._id,
+        firstName: student.firstName,
+        lastName: student.lastName,
+        competitionCode: student.competitionCode,
+        stage1Score,
+        stage1RawScore: stage1.finalScore,
+        stage1MaxScore: stage1.maxScore,
+        stage2Score,
+        stage3Score,
+        totalScore,
+      },
+    ];
+  });
+
+  qualified.sort(
+    (first, second) =>
+      second.totalScore - first.totalScore ||
+      second.stage3Score - first.stage3Score ||
+      second.stage2Score - first.stage2Score ||
+      second.stage1Score - first.stage1Score ||
+      first.competitionCode.localeCompare(second.competitionCode),
+  );
+
+  return qualified.map((student, index) => ({
+    ...student,
+    rank: index + 1,
+    isHonored: index < competitionConfig.honorsTopCount,
+  }));
+};
+
+module.exports = {
+  getCompetitionConfig,
+  getStudentStageState,
+  getFinalLeaderboard,
+  normalizeStage1Score,
+};

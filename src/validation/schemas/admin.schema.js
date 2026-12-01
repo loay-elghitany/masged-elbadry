@@ -22,12 +22,19 @@ const groupMembersSchema = Joi.object({
 const studentUpdateSchema = Joi.object({
   firstName: Joi.string().allow("").optional(),
   lastName: Joi.string().allow("").optional(),
-  email: Joi.string().email().allow("").optional(),
-  phone: Joi.string().allow("").optional(),
-  password: Joi.string().min(8).allow("").optional(),
+  email: Joi.string()
+    .email({ tlds: { allow: false } })
+    .allow("", null)
+    .optional(),
+  phone: Joi.string().allow("", null).optional(),
+  parentPhone: Joi.string().allow("", null).optional(),
+  ageOrGrade: Joi.string().allow("", null).optional(),
+  gender: Joi.string().valid("male", "female", "").allow(null).optional(),
+  competitionCode: Joi.string().allow("", null).optional(),
+  password: Joi.string().min(8).allow("", null).optional(),
   teacherId: objectIdSchema.optional(),
-  groupId: objectIdSchema.optional().allow(""),
-  parentId: objectIdSchema.optional().allow(""),
+  groupId: objectIdSchema.optional().allow("", null),
+  parentId: objectIdSchema.optional().allow("", null),
 });
 
 const teacherUpdateSchema = Joi.object({

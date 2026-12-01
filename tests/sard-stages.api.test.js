@@ -1,0 +1,316 @@
+process.env.JWT_SECRET = process.env.JWT_SECRET || "sard-stages-test-secret";
+
+const request = require("supertest");
+const mongoose = require("mongoose");
+const jwt = require("jsonwebtoken");
+const { MongoMemoryServer } = require("mongodb-memory-server");
+const app = require("../src/app");
+const User = require("../src/models/user.model");
+const SardEvaluation = require("../src/models/sardEvaluation.model");
+const SardAdvancedEvaluation = require("../src/models/sardAdvancedEvaluation.model");
+const SardCompetitionConfig = require("../src/models/sardCompetitionConfig.model");
+const SardQuestion = require("../src/models/sardQuestion.model");
+const SardSession = require("../src/models/sardSession.model");
+
+let mongoServer;
+
+const tokenFor = (user) =>
+  jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET);
+
+const createUser = (role, overrides = {}) =>
+  User.create({
+    firstName: role,
+    lastName: "Tester",
+    email: `${role.toLowerCase()}-${new mongoose.Types.ObjectId()}@example.com`,
+    password: "password123",
+    role,
+    ...(role === "Student" ? { competitionCode: "BDR-701" } : {}),
+    ...overrides,
+  });
+
+const createStage1Evaluation = async (student, teacher, score) =>
+  SardEvaluation.create({
+    studentId: student._id,
+    teacherId: teacher._id,
+    evaluatedBy: { teacherId: teacher._id, name: "Teacher Tester" },
+    maxScore: 100,
+    hesitationCount: 100 - score,
+    hesitationPenalty: 1,
+  });
+
+const questionsForConfig = [
+  {
+    stage: 2,
+    category: "meaning",
+    questionText: "ما معنى كلمة؟",
+    correctAnswer: "المعنى",
+  },
+  {
+    stage: 2,
+    category: "meaning",
+    questionText: "ما معنى كلمة أخرى؟",
+    correctAnswer: "معنى آخر",
+  },
+  {
+    stage: 2,
+    category: "mutashabih",
+    questionText: "أكمل الآية المتشابهة",
+    correctAnswer: "الإجابة المتوقعة",
+  },
+  {
+    stage: 3,
+    category: "tafsir",
+    questionText: "ما معنى الآية؟",
+    correctAnswer: "التفسير",
+  },
+  {
+    stage: 3,
+    category: "tafsir",
+    questionText: "ما المقصود؟",
+    correctAnswer: "المقصود",
+  },
+];
+
+beforeAll(async () => {
+  mongoServer = await MongoMemoryServer.create();
+  await mongoose.connect(mongoServer.getUri());
+});
+
+afterEach(async () => {
+  for (const collection of Object.values(mongoose.connection.collections)) {
+    await collection.deleteMany({});
+  }
+});
+
+afterAll(async () => {
+  await mongoose.disconnect();
+  await mongoServer.stop();
+});
+
+describe("Sard multi-stage competition", () => {
+  it("creates and updates the singleton competition config", async () => {
+    const admin = await createUser("SuperAdmin");
+    const adminToken = `Bearer ${tokenFor(admin)}`;
+    const legacySessionId = new mongoose.Types.ObjectId();
+    await SardSession.collection.insertOne({
+      _id: legacySessionId,
+      title: "موعد سابق",
+      date: new Date("2026-12-11"),
+    });
+    expect((await SardSession.findById(legacySessionId)).stage).toBe(1);
+    expect(
+      (await SardSession.collection.findOne({ _id: legacySessionId })).stage,
+    ).toBeUndefined();
+
+    const initial = await request(app)
+      .get("/api/sard/config")
+      .set("Authorization", adminToken);
+    expect(initial.status).toBe(200);
+    expect(initial.body.config).toMatchObject({
+      stage1MaxScore: 560,
+      stage1PassScore: 500,
+      stage2Enabled: true,
+      stage3Enabled: true,
+      finalRankingMode: "stage2_plus_stage3",
+    });
+
+    const updated = await request(app)
+      .put("/api/sard/config")
+      .set("Authorization", adminToken)
+      .send({
+        stage2MeaningsCount: 2,
+        stage2PassScore: 8,
+        stage3QuestionsCount: 2,
+        honorsTopCount: 5,
+      });
+    expect(updated.status).toBe(200);
+    expect(updated.body.config.stage2MeaningsCount).toBe(2);
+    expect(await SardCompetitionConfig.countDocuments()).toBe(1);
+  });
+
+  it("imports valid questions and reports invalid entries", async () => {
+    const admin = await createUser("SuperAdmin");
+    const response = await request(app)
+      .post("/api/sard/questions/bulk")
+      .set("Authorization", `Bearer ${tokenFor(admin)}`)
+      .send({
+        questions: [
+          questionsForConfig[0],
+          { stage: 2, category: "tafsir", questionText: "", correctAnswer: "" },
+          questionsForConfig[3],
+        ],
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({ importedCount: 2, invalidCount: 1 });
+    expect(await SardQuestion.countDocuments()).toBe(2);
+  });
+
+  it("grades stages, filters bookings by eligibility, and ranks final honorees", async () => {
+    const admin = await createUser("SuperAdmin");
+    const teacher = await createUser("Teacher");
+    const teacherToken = `Bearer ${tokenFor(teacher)}`;
+    const first = await createUser("Student", {
+      firstName: "First",
+      competitionCode: "BDR-701",
+    });
+    const second = await createUser("Student", {
+      firstName: "Second",
+      competitionCode: "BDR-702",
+    });
+    await createStage1Evaluation(first, teacher, 90);
+    await createStage1Evaluation(second, teacher, 95);
+    await SardQuestion.insertMany(questionsForConfig);
+
+    const configResponse = await request(app)
+      .put("/api/sard/config")
+      .set("Authorization", `Bearer ${tokenFor(admin)}`)
+      .send({
+        stage2MeaningsCount: 2,
+        stage2PointsPerMeaning: 3,
+        stage2MutashabihatCount: 1,
+        stage2PointsPerMutashabih: 10,
+        stage2PassScore: 8,
+        stage3QuestionsCount: 2,
+        stage3PointsPerQuestion: 10,
+        finalRankingMode: "stage2_plus_stage3",
+        honorsTopCount: 1,
+      });
+    expect(configResponse.status).toBe(200);
+
+    const profile = await request(app)
+      .get("/api/sard/teacher/student-stage-profile/bdr-701")
+      .set("Authorization", teacherToken);
+    expect(profile.status).toBe(200);
+    expect(profile.body.eligibleNextStage).toBe(2);
+    expect(profile.body.stage1.passed).toBe(true);
+    expect(profile.body.randomQuestions.meaning).toHaveLength(2);
+    expect(profile.body.randomQuestions.mutashabih).toHaveLength(1);
+
+    const stage1Session = await SardSession.create({
+      title: "جلسة المرحلة الأولى",
+      date: "2027-01-01",
+      stage: 1,
+    });
+    const stage2Session = await SardSession.create({
+      title: "جلسة المرحلة الثانية",
+      date: "2027-01-08",
+      stage: 2,
+    });
+    const stage3Session = await SardSession.create({
+      title: "جلسة المرحلة الثالثة",
+      date: "2027-01-15",
+      stage: 3,
+    });
+    const availableStage2 = await request(app)
+      .get("/api/sard/available-sessions")
+      .set("Authorization", `Bearer ${tokenFor(first)}`);
+    expect(availableStage2.body.sessions.map((session) => session.stage)).toEqual([
+      2,
+    ]);
+
+    const wrongStageBooking = await request(app)
+      .post("/api/sard/book-session")
+      .set("Authorization", `Bearer ${tokenFor(first)}`)
+      .send({
+        studentId: first._id,
+        sessionId: stage1Session._id,
+        gender: "male",
+      });
+    expect(wrongStageBooking.status).toBe(409);
+
+    const stage2Booking = await request(app)
+      .post("/api/sard/book-session")
+      .set("Authorization", `Bearer ${tokenFor(first)}`)
+      .send({
+        studentId: first._id,
+        sessionId: stage2Session._id,
+        gender: "male",
+      });
+    expect(stage2Booking.status).toBe(200);
+
+    const stage2Result = await request(app)
+      .post("/api/sard/teacher/stage-evaluation")
+      .set("Authorization", teacherToken)
+      .send({
+        studentId: first._id,
+        stage: 2,
+        meaningResults: [true, true],
+        mutashabihatResults: ["half"],
+      });
+    expect(stage2Result.status).toBe(200);
+    expect(stage2Result.body.evaluation).toMatchObject({
+      finalScore: 11,
+      maxScore: 16,
+      passed: true,
+    });
+    expect((await User.findById(first._id)).bookedSessionId).toBeNull();
+    expect(
+      (await SardEvaluation.find({ studentId: first._id })).map(
+        (evaluation) => evaluation.finalScore,
+      ),
+    ).toEqual([90]);
+
+    const profileStage3 = await request(app)
+      .get("/api/sard/teacher/student-stage-profile/BDR-701")
+      .set("Authorization", teacherToken);
+    expect(profileStage3.body.eligibleNextStage).toBe(3);
+    expect(profileStage3.body.randomQuestions.tafsir).toHaveLength(2);
+    const stage3Booking = await request(app)
+      .post("/api/sard/book-session")
+      .set("Authorization", `Bearer ${tokenFor(first)}`)
+      .send({
+        studentId: first._id,
+        sessionId: stage3Session._id,
+        gender: "male",
+      });
+    expect(stage3Booking.status).toBe(200);
+
+    const firstStage3 = await request(app)
+      .post("/api/sard/teacher/stage-evaluation")
+      .set("Authorization", teacherToken)
+      .send({
+        studentId: first._id,
+        stage: 3,
+        tafsirResults: ["full", "half"],
+      });
+    expect(firstStage3.body.evaluation).toMatchObject({
+      finalScore: 15,
+      maxScore: 20,
+      passed: true,
+    });
+    expect((await User.findById(first._id)).bookedSessionId).toBeNull();
+
+    await request(app)
+      .post("/api/sard/teacher/stage-evaluation")
+      .set("Authorization", teacherToken)
+      .send({
+        studentId: second._id,
+        stage: 2,
+        meaningResults: [true, true],
+        mutashabihatResults: ["full"],
+      });
+    await request(app)
+      .post("/api/sard/teacher/stage-evaluation")
+      .set("Authorization", teacherToken)
+      .send({
+        studentId: second._id,
+        stage: 3,
+        tafsirResults: ["full", "zero"],
+      });
+
+    const leaderboard = await request(app).get(
+      "/api/sard/final-leaderboard",
+    );
+    expect(leaderboard.status).toBe(200);
+    expect(leaderboard.body.students.map((student) => student.competitionCode))
+      .toEqual(["BDR-701", "BDR-702"]);
+    expect(leaderboard.body.students[0]).toMatchObject({
+      rank: 1,
+      isHonored: true,
+      stage2Score: 11,
+      stage3Score: 15,
+    });
+    expect(leaderboard.body.students[1].isHonored).toBe(false);
+  });
+});

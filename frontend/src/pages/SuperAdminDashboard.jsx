@@ -4,6 +4,8 @@ import api from "../api/axios";
 import { getApiErrorMessage } from "../utils/apiError";
 import Navbar from "../components/Navbar";
 import AnnouncementsBanner from "../components/AnnouncementsBanner";
+import SardAdminStagesPanel from "../components/SardAdminStagesPanel";
+import SardFinalLeaderboardPanel from "../components/SardFinalLeaderboardPanel";
 
 export default function SuperAdminDashboard() {
   const navigate = useNavigate();
@@ -53,6 +55,7 @@ export default function SuperAdminDashboard() {
     correctionPenalty: 6,
   });
   const [sardSettingsStatus, setSardSettingsStatus] = useState("");
+  const [sardConfigRefreshKey, setSardConfigRefreshKey] = useState(0);
   const [sardReceptionSearch, setSardReceptionSearch] = useState("");
   const [sardStatus, setSardStatus] = useState("");
   const [sardStatusIsError, setSardStatusIsError] = useState(false);
@@ -65,6 +68,7 @@ export default function SuperAdminDashboard() {
   const [sardWalkInRegistration, setSardWalkInRegistration] = useState(null);
   const [sardWalkInLoading, setSardWalkInLoading] = useState(false);
   const [sardSection, setSardSection] = useState("schedule");
+  const [sardLeaderboardView, setSardLeaderboardView] = useState("stage1");
   const [sardSessions, setSardSessions] = useState([]);
   const [selectedSardSessionId, setSelectedSardSessionId] = useState("");
   const [sardAttendees, setSardAttendees] = useState([]);
@@ -73,6 +77,7 @@ export default function SuperAdminDashboard() {
   const [sardSessionForm, setSardSessionForm] = useState({
     title: "",
     date: "",
+    stage: 1,
     maxBoys: 150,
     maxGirls: 150,
     notes: "يرجى الحضور قبل صلاة العصر بـ 30 دقيقة وإحضار المصحف.",
@@ -386,6 +391,7 @@ export default function SuperAdminDashboard() {
     try {
       const { data } = await api.put("/admin/sard/settings", sardSettings);
       setSardSettings(data.settings);
+      setSardConfigRefreshKey((key) => key + 1);
       setSardSettingsStatus("تم حفظ إعدادات تحدي السرد.");
     } catch (error) {
       setSardSettingsStatus(
@@ -474,6 +480,7 @@ export default function SuperAdminDashboard() {
       setSardSessionForm({
         title: "",
         date: "",
+        stage: 1,
         maxBoys: 150,
         maxGirls: 150,
         notes: "يرجى الحضور قبل صلاة العصر بـ 30 دقيقة وإحضار المصحف.",
@@ -1470,6 +1477,10 @@ export default function SuperAdminDashboard() {
         lastName: editingStudent.lastName,
         email: editingStudent.email,
         phone: editingStudent.phone,
+        parentPhone: editingStudent.parentPhone ?? "",
+        ageOrGrade: editingStudent.ageOrGrade ?? "",
+        gender: editingStudent.gender ?? "",
+        competitionCode: editingStudent.competitionCode ?? "",
         teacherId: editingStudent.teacherId || undefined,
         groupId: editingStudent.groupId ?? "",
         parentId: editingStudent.parentId ?? "",
@@ -3253,7 +3264,7 @@ export default function SuperAdminDashboard() {
                     ["schedule", "إدارة المواعيد والحجوزات"],
                     ["reception", "الاستقبال والبحث السريع"],
                     ["leaderboard", "لوحة الترتيب والنتائج"],
-                    ["settings", "إعدادات التقييم"],
+                    ["settings", "إعدادات التقييم والمراحل وبنك الأسئلة"],
                   ].map(([key, label]) => (
                     <button
                       key={key}
@@ -3330,6 +3341,23 @@ export default function SuperAdminDashboard() {
                             className="min-h-11 w-full rounded-xl border border-slate-300 px-3 font-normal"
                           />
                         </label>
+                        <label className="space-y-1 text-sm font-bold text-slate-700">
+                          المرحلة
+                          <select
+                            value={sardSessionForm.stage}
+                            onChange={(event) =>
+                              setSardSessionForm((current) => ({
+                                ...current,
+                                stage: Number(event.target.value),
+                              }))
+                            }
+                            className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 font-normal"
+                          >
+                            <option value={1}>المرحلة الأولى - السرد</option>
+                            <option value={2}>المرحلة الثانية - المعاني والمتشابهات</option>
+                            <option value={3}>المرحلة الثالثة - التفسير</option>
+                          </select>
+                        </label>
                         {[
                           ["maxBoys", "سعة البنين"],
                           ["maxGirls", "سعة البنات"],
@@ -3395,6 +3423,14 @@ export default function SuperAdminDashboard() {
                                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                                   <div>
                                     <h3 className="text-lg font-extrabold text-slate-900">{session.title}</h3>
+                                    <span className="mt-2 inline-flex rounded-full bg-sky-100 px-3 py-1 text-xs font-extrabold text-sky-900">
+                                      المرحلة {session.stage || 1}
+                                      {session.stage === 2
+                                        ? " — المعاني والمتشابهات"
+                                        : session.stage === 3
+                                          ? " — التفسير"
+                                          : " — السرد"}
+                                    </span>
                                     <p className="mt-1 text-sm text-slate-600">
                                       {new Intl.DateTimeFormat("ar-EG", {
                                         day: "numeric",
@@ -3620,7 +3656,7 @@ export default function SuperAdminDashboard() {
                 >
                   <div className="mb-6">
                     <h2 className="text-2xl font-bold text-slate-900">
-                      إعدادات تقييم تحدي سرد جزء عمّ
+                      إعدادات المرحلة الأولى - السرد
                     </h2>
                     <p className="mt-2 text-sm text-slate-500">
                       تحفظ القيم الجديدة كإعدادات افتراضية للتقييمات اللاحقة.
@@ -3656,6 +3692,11 @@ export default function SuperAdminDashboard() {
                     {sardSettingsStatus && <p role="status" className="text-sm text-emerald-800">{sardSettingsStatus}</p>}
                   </div>
                 </form>
+
+                <SardAdminStagesPanel
+                  active={sardSection === "settings"}
+                  refreshKey={sardConfigRefreshKey}
+                />
 
                 <section hidden={sardSection !== "reception"} className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                   <div className="mb-5">
@@ -3795,6 +3836,27 @@ export default function SuperAdminDashboard() {
                 </section>
 
                 <section hidden={sardSection !== "leaderboard"} className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                  <div className="mb-5 flex flex-wrap gap-2">
+                    {[
+                      ["stage1", "نتائج المرحلة الأولى (السرد)"],
+                      ["final", "الترتيب النهائي والتكريم (المراحل المتقدمة)"],
+                    ].map(([view, label]) => (
+                      <button
+                        key={view}
+                        type="button"
+                        onClick={() => setSardLeaderboardView(view)}
+                        aria-pressed={sardLeaderboardView === view}
+                        className={`min-h-11 rounded-xl px-4 py-2 text-sm font-bold ${
+                          sardLeaderboardView === view
+                            ? "bg-emerald-700 text-white"
+                            : "border border-slate-200 text-slate-700"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <div hidden={sardLeaderboardView !== "stage1"}>
                   <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                     <div>
                       <h2 className="text-2xl font-bold text-slate-900">لوحة ترتيب المتسابقين</h2>
@@ -3842,6 +3904,13 @@ export default function SuperAdminDashboard() {
                       </tbody>
                     </table>
                   </div>
+                  </div>
+                  <SardFinalLeaderboardPanel
+                    active={
+                      sardSection === "leaderboard" &&
+                      sardLeaderboardView === "final"
+                    }
+                  />
                 </section>
 
                 {editingSardSession && (
