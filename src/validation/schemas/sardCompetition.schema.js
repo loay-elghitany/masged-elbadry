@@ -4,6 +4,13 @@ const competitionConfigSchema = Joi.object({
   stage1MaxScore: Joi.number().min(1),
   stage1PassScore: Joi.number().min(0),
   stage2Enabled: Joi.boolean(),
+  studyMaterials: Joi.array().items(
+    Joi.object({
+      stage: Joi.number().integer().valid(1, 2, 3).required(),
+      title: Joi.string().trim().min(1).required(),
+      url: Joi.string().trim().min(1).required(),
+    }),
+  ),
   stage2PdfUrl: Joi.string().allow(""),
   stage2PdfTitle: Joi.string().allow(""),
   stage2MeaningsCount: Joi.number().integer().min(1),

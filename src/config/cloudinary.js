@@ -13,7 +13,7 @@ const cloudinaryPdfStorage = new CloudinaryStorage({
     folder: "quran_academy/pdfs",
     resource_type: "raw",
     allowedFormats: ["pdf"],
-    public_id: (req, file) => `lesson-${Date.now()}`,
+    public_id: (req, file) => `lesson-${Date.now()}.pdf`,
   },
 });
 

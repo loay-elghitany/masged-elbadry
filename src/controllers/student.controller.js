@@ -6,6 +6,11 @@ const Challenge = require("../models/challenge.model");
 const Assignment = require("../models/assignment.model");
 const ContentQuiz = require("../models/contentquiz.model");
 const SardEvaluation = require("../models/sardEvaluation.model");
+const {
+  getCompetitionConfig,
+  getStudentStageState,
+  getStudyMaterials,
+} = require("../utils/sardCompetition");
 const { fetchVerses } = require("../services/quran.service");
 
 const getStudentDashboard = async (req, res) => {
@@ -41,6 +46,18 @@ const getStudentDashboard = async (req, res) => {
     })
       .sort({ createdAt: -1 })
       .populate("teacherId", "firstName lastName");
+    const competitionConfig = await getCompetitionConfig();
+    const stageState = student.competitionCode
+      ? await getStudentStageState(student._id, competitionConfig)
+      : {};
+    const studentData = {
+      ...student.toObject(),
+      ...stageState,
+      competitionConfig: {
+        ...competitionConfig.toObject(),
+        studyMaterials: getStudyMaterials(competitionConfig),
+      },
+    };
 
     const badgePoints = student.points || 0;
     const totalPoints = badgePoints;
@@ -63,7 +80,7 @@ const getStudentDashboard = async (req, res) => {
     const availablePoints = Math.max(0, totalPoints - reservedPoints);
 
     res.json({
-      student,
+      student: studentData,
       teacher: student.teacherId,
       group,
       evaluations,

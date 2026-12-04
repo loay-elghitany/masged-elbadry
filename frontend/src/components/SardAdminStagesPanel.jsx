@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from "react";
 import api from "../api/axios";
 import { getApiErrorMessage } from "../utils/apiError";
+import { getPdfViewUrl } from "../utils/studyMaterials";
 
 const initialConfig = {
   stage1MaxScore: 560,
   stage1PassScore: 500,
   stage2Enabled: true,
+  studyMaterials: [],
   stage2PdfUrl: "",
   stage2PdfTitle: "حقيبة المرحلة الثانية: معاني كلمات جزء عمّ والمتشابهات",
   stage2MeaningsCount: 15,
@@ -45,6 +47,11 @@ export default function SardAdminStagesPanel({ active, refreshKey }) {
   const [bulkJson, setBulkJson] = useState("");
   const [questionStatus, setQuestionStatus] = useState("");
   const [working, setWorking] = useState(false);
+  const [materialDrafts, setMaterialDrafts] = useState({
+    1: { title: "", url: "" },
+    2: { title: "", url: "" },
+    3: { title: "", url: "" },
+  });
 
   const loadQuestions = async (stage, category) => {
     const { data } = await api.get("/sard/questions", {
@@ -127,15 +134,35 @@ export default function SardAdminStagesPanel({ active, refreshKey }) {
     }
   };
 
-  const removePdf = async (stage) => {
-    const urlField = `stage${stage}PdfUrl`;
-    try {
-      const { data } = await api.put("/sard/config", { [urlField]: "" });
-      setConfig((current) => ({ ...current, ...data.config }));
-      setConfigStatus("تمت إزالة رابط الملف.");
-    } catch (error) {
-      setConfigStatus(getApiErrorMessage(error, "تعذرت إزالة الملف."));
+  const addMaterialLink = (stage) => {
+    const draft = materialDrafts[stage];
+    if (!draft.title.trim() || !draft.url.trim()) {
+      setConfigStatus("أدخل عنوان الملف ورابطه أولاً.");
+      return;
     }
+    setConfig((current) => ({
+      ...current,
+      studyMaterials: [
+        ...(current.studyMaterials || []),
+        { stage, title: draft.title.trim(), url: draft.url.trim() },
+      ],
+    }));
+    setMaterialDrafts((current) => ({
+      ...current,
+      [stage]: { title: "", url: "" },
+    }));
+    setConfigStatus("");
+  };
+
+  const updateMaterial = (index, field, value) => {
+    setConfig((current) => ({
+      ...current,
+      studyMaterials: current.studyMaterials.map((material, materialIndex) =>
+        materialIndex === index
+          ? { ...material, [field]: field === "stage" ? Number(value) : value }
+          : material,
+      ),
+    }));
   };
 
   const refreshQuestions = async () => {
@@ -330,73 +357,119 @@ export default function SardAdminStagesPanel({ active, refreshKey }) {
           ))}
         </div>
 
-        {[2, 3].map((stage) => (
-          <fieldset
-            key={stage}
-            className="grid gap-3 rounded-2xl border border-slate-200 p-4 sm:grid-cols-2"
-          >
-            <legend className="px-2 font-extrabold">
-              حقيبة المرحلة {stage}
-            </legend>
-            <label className="space-y-1 text-sm font-bold sm:col-span-2">
-              عنوان ملف الدراسة
-              <input
-                value={config[`stage${stage}PdfTitle`] || ""}
-                onChange={(event) =>
-                  setConfig((current) => ({
-                    ...current,
-                    [`stage${stage}PdfTitle`]: event.target.value,
-                  }))
-                }
-                className={inputClass}
-              />
-            </label>
-            <label className="space-y-1 text-sm font-bold">
-              رابط PDF
-              <input
-                value={config[`stage${stage}PdfUrl`] || ""}
-                onChange={(event) =>
-                  setConfig((current) => ({
-                    ...current,
-                    [`stage${stage}PdfUrl`]: event.target.value,
-                  }))
-                }
-                className={inputClass}
-                dir="ltr"
-              />
-            </label>
-            <label className="space-y-1 text-sm font-bold">
-              رفع ملف PDF
-              <input
-                type="file"
-                accept="application/pdf,.pdf"
-                onChange={(event) => uploadPdf(stage, event)}
-                className={`${inputClass} file:ml-3 file:rounded-lg file:border-0 file:bg-emerald-100 file:px-3 file:py-2`}
-              />
-            </label>
-            <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-              {config[`stage${stage}PdfUrl`] && (
-                <>
-                  <a
-                    href={config[`stage${stage}PdfUrl`]}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-bold text-sky-800 underline"
+        <section className="space-y-4 rounded-2xl border-2 border-emerald-100 bg-emerald-50/40 p-4">
+          <div>
+            <h3 className="text-xl font-black text-slate-900">
+              مكتبة ملفات المذاكرة للمراحل
+            </h3>
+            <p className="mt-1 text-sm text-slate-600">
+              أضف عدداً غير محدود من ملفات PDF لكل مرحلة، برفع الملف أو بإدخال رابطه.
+            </p>
+          </div>
+          {[1, 2, 3].map((stage) => (
+            <fieldset
+              key={stage}
+              className="space-y-3 rounded-xl border border-slate-200 bg-white p-4"
+            >
+              <legend className="px-2 font-extrabold">
+                ملفات المرحلة {["الأولى", "الثانية", "الثالثة"][stage - 1]}
+              </legend>
+              <label className="block space-y-1 text-sm font-bold">
+                رفع ملف PDF جديد
+                <input
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  onChange={(event) => uploadPdf(stage, event)}
+                  className={`${inputClass} file:ml-3 file:rounded-lg file:border-0 file:bg-emerald-100 file:px-3 file:py-2`}
+                />
+              </label>
+              <div className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
+                <input
+                  aria-label={`عنوان رابط المرحلة ${stage}`}
+                  placeholder="عنوان الملف"
+                  value={materialDrafts[stage].title}
+                  onChange={(event) =>
+                    setMaterialDrafts((current) => ({
+                      ...current,
+                      [stage]: { ...current[stage], title: event.target.value },
+                    }))
+                  }
+                  className={inputClass}
+                />
+                <input
+                  aria-label={`رابط المرحلة ${stage}`}
+                  placeholder="رابط PDF"
+                  dir="ltr"
+                  value={materialDrafts[stage].url}
+                  onChange={(event) =>
+                    setMaterialDrafts((current) => ({
+                      ...current,
+                      [stage]: { ...current[stage], url: event.target.value },
+                    }))
+                  }
+                  className={inputClass}
+                />
+                <button
+                  type="button"
+                  onClick={() => addMaterialLink(stage)}
+                  className="rounded-lg border border-emerald-700 px-3 py-2 text-sm font-bold text-emerald-800"
+                >
+                  إضافة رابط
+                </button>
+              </div>
+              {(config.studyMaterials || []).map((material, index) =>
+                material.stage === stage ? (
+                  <div
+                    key={`${material.url}-${index}`}
+                    className="grid gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-[1fr_2fr_auto]"
                   >
-                    معاينة الملف الحالي
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => removePdf(stage)}
-                    className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-bold text-rose-800"
-                  >
-                    إزالة الرابط
-                  </button>
-                </>
+                    <input
+                      aria-label={`عنوان الملف ${material.title}`}
+                      value={material.title}
+                      onChange={(event) =>
+                        updateMaterial(index, "title", event.target.value)
+                      }
+                      className={inputClass}
+                    />
+                    <input
+                      aria-label={`رابط الملف ${material.title}`}
+                      dir="ltr"
+                      value={material.url}
+                      onChange={(event) =>
+                        updateMaterial(index, "url", event.target.value)
+                      }
+                      className={inputClass}
+                    />
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={getPdfViewUrl(material.url)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-lg bg-sky-700 px-3 py-2 text-sm font-bold text-white"
+                      >
+                        معاينة
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setConfig((current) => ({
+                            ...current,
+                            studyMaterials: current.studyMaterials.filter(
+                              (_, materialIndex) => materialIndex !== index,
+                            ),
+                          }))
+                        }
+                        className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-bold text-rose-800"
+                      >
+                        حذف
+                      </button>
+                    </div>
+                  </div>
+                ) : null,
               )}
-            </div>
-          </fieldset>
-        ))}
+            </fieldset>
+          ))}
+        </section>
         <button
           type="submit"
           className="min-h-11 rounded-xl bg-emerald-700 px-5 py-2.5 font-bold text-white"

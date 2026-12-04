@@ -6,6 +6,7 @@ const SardQuestion = require("../models/sardQuestion.model");
 const SardSession = require("../models/sardSession.model");
 const {
   getCompetitionConfig,
+  getStudyMaterials,
   getStudentStageState,
   getFinalLeaderboard,
 } = require("../utils/sardCompetition");
@@ -19,7 +20,10 @@ const isQuestionForStage = (question) =>
 
 const getConfig = async (req, res, next) => {
   try {
-    return res.json({ config: await getCompetitionConfig() });
+    const config = await getCompetitionConfig();
+    return res.json({
+      config: { ...config.toObject(), studyMaterials: getStudyMaterials(config) },
+    });
   } catch (error) {
     return next(error);
   }
@@ -47,8 +51,23 @@ const updateConfig = async (req, res, next) => {
     }
 
     Object.assign(config, req.body);
+    if (Array.isArray(req.body.studyMaterials)) {
+      [2, 3].forEach((stage) => {
+        const material = req.body.studyMaterials.find(
+          (item) => item.stage === stage,
+        );
+        config[`stage${stage}PdfUrl`] = material?.url || "";
+        if (material) config[`stage${stage}PdfTitle`] = material.title;
+      });
+    }
     await config.save();
-    return res.json({ success: true, config });
+    return res.json({
+      success: true,
+      config: {
+        ...config.toObject(),
+        studyMaterials: getStudyMaterials(config),
+      },
+    });
   } catch (error) {
     return next(error);
   }
@@ -57,10 +76,10 @@ const updateConfig = async (req, res, next) => {
 const uploadStudyPdf = async (req, res, next) => {
   try {
     const stage = Number(req.body.stage);
-    if (![2, 3].includes(stage)) {
+    if (![1, 2, 3].includes(stage)) {
       return res.status(400).json({
         success: false,
-        message: "يجب تحديد المرحلة الثانية أو الثالثة لرفع الملف.",
+        message: "يجب تحديد مرحلة صالحة لرفع الملف.",
       });
     }
     if (!req.file?.path) {
@@ -70,12 +89,23 @@ const uploadStudyPdf = async (req, res, next) => {
       });
     }
     const config = await getCompetitionConfig();
-    config[`stage${stage}PdfUrl`] = req.file.path;
+    const title =
+      String(req.body.title || req.file.originalname || `حقيبة المرحلة ${stage}`)
+        .replace(/\.pdf$/i, "")
+        .trim() || `حقيبة المرحلة ${stage}`;
+    if (!config.studyMaterials.length) {
+      config.studyMaterials.push(...getStudyMaterials(config));
+    }
+    config.studyMaterials.push({ stage, title, url: req.file.path });
+    if (stage === 2 || stage === 3) {
+      config[`stage${stage}PdfUrl`] = req.file.path;
+      config[`stage${stage}PdfTitle`] = title;
+    }
     await config.save();
     return res.json({
       success: true,
       url: req.file.path,
-      config,
+      config: { ...config.toObject(), studyMaterials: getStudyMaterials(config) },
     });
   } catch (error) {
     return next(error);
@@ -443,7 +473,10 @@ const getFamilyCompetitionProgress = async (students, config) => {
         finalRank: finalRank?.rank || null,
         finalScore: finalRank?.totalScore ?? null,
         ceremonyNote: config.ceremonyNote,
-        competitionConfig: config.toObject(),
+        competitionConfig: {
+          ...config.toObject(),
+          studyMaterials: getStudyMaterials(config),
+        },
       };
     }),
   );

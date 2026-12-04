@@ -10,6 +10,19 @@ const getCompetitionConfig = async () =>
     { new: true, upsert: true, setDefaultsOnInsert: true },
   );
 
+const getStudyMaterials = (config) => {
+  const materials = config.studyMaterials || [];
+  if (materials.length) return materials;
+
+  return [2, 3]
+    .map((stage) => ({
+      stage,
+      title: config[`stage${stage}PdfTitle`] || `حقيبة المرحلة ${stage}`,
+      url: config[`stage${stage}PdfUrl`] || "",
+    }))
+    .filter((material) => material.url);
+};
+
 const normalizeStage1Score = (evaluation, config) => {
   if (
     !evaluation ||
@@ -173,6 +186,7 @@ const getFinalLeaderboard = async (config) => {
 
 module.exports = {
   getCompetitionConfig,
+  getStudyMaterials,
   getStudentStageState,
   getFinalLeaderboard,
   normalizeStage1Score,

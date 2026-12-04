@@ -11,6 +11,13 @@ const SardCompetitionConfigSchema = new Schema(
     stage1MaxScore: { type: Number, default: 560, min: 1 },
     stage1PassScore: { type: Number, default: 500, min: 0 },
     stage2Enabled: { type: Boolean, default: true },
+    studyMaterials: [
+      {
+        stage: { type: Number, enum: [1, 2, 3], required: true },
+        title: { type: String, required: true, trim: true },
+        url: { type: String, required: true, trim: true },
+      },
+    ],
     stage2PdfUrl: { type: String, default: "" },
     stage2PdfTitle: {
       type: String,

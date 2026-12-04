@@ -11,6 +11,7 @@ const SardAdvancedEvaluation = require("../src/models/sardAdvancedEvaluation.mod
 const SardCompetitionConfig = require("../src/models/sardCompetitionConfig.model");
 const SardQuestion = require("../src/models/sardQuestion.model");
 const SardSession = require("../src/models/sardSession.model");
+const { cloudinaryPdfStorage } = require("../src/config/cloudinary");
 
 let mongoServer;
 
@@ -88,6 +89,10 @@ afterAll(async () => {
 });
 
 describe("Sard multi-stage competition", () => {
+  it("uses a .pdf extension in Cloudinary raw-upload public IDs", () => {
+    expect(cloudinaryPdfStorage.params.public_id({}, {})).toMatch(/\.pdf$/);
+  });
+
   it("creates and updates the singleton competition config", async () => {
     const admin = await createUser("SuperAdmin");
     const adminToken = `Bearer ${tokenFor(admin)}`;
@@ -126,6 +131,100 @@ describe("Sard multi-stage competition", () => {
     expect(updated.status).toBe(200);
     expect(updated.body.config.stage2MeaningsCount).toBe(2);
     expect(await SardCompetitionConfig.countDocuments()).toBe(1);
+  });
+
+  it("returns multiple study materials and merges legacy PDF fields when needed", async () => {
+    const admin = await createUser("SuperAdmin");
+    const adminToken = `Bearer ${tokenFor(admin)}`;
+    const materials = [
+      {
+        stage: 2,
+        title: "معاني كلمات جزء عمّ",
+        url: "https://example.com/meanings.pdf",
+      },
+      {
+        stage: 2,
+        title: "متشابهات جزء عمّ",
+        url: "https://example.com/mutashabihat.pdf",
+      },
+      {
+        stage: 3,
+        title: "تفسير جزء عمّ",
+        url: "https://example.com/tafsir.pdf",
+      },
+    ];
+
+    const saved = await request(app)
+      .put("/api/sard/config")
+      .set("Authorization", adminToken)
+      .send({ studyMaterials: materials });
+    expect(saved.status).toBe(200);
+    expect(
+      saved.body.config.studyMaterials.map(({ stage, title, url }) => ({
+        stage,
+        title,
+        url,
+      })),
+    ).toEqual(materials);
+
+    const student = await createUser("Student", {
+      competitionCode: "BDR-703",
+    });
+    const dashboard = await request(app)
+      .get("/api/student/dashboard")
+      .set("Authorization", `Bearer ${tokenFor(student)}`);
+    expect(dashboard.status).toBe(200);
+    expect(
+      dashboard.body.student.competitionConfig.studyMaterials.map(
+        ({ stage, title, url }) => ({ stage, title, url }),
+      ),
+    ).toEqual(materials);
+    expect(dashboard.body.student.stageProgress.stage1).toMatchObject({
+      evaluated: false,
+      passed: false,
+    });
+
+    const parent = await createUser("Parent", {
+      childrenIds: [student._id],
+    });
+    const parentDashboard = await request(app)
+      .get("/api/parent/dashboard")
+      .set("Authorization", `Bearer ${tokenFor(parent)}`);
+    expect(parentDashboard.status).toBe(200);
+    expect(
+      parentDashboard.body.children[0].competitionConfig.studyMaterials.map(
+        ({ stage, title, url }) => ({ stage, title, url }),
+      ),
+    ).toEqual(materials);
+    expect(parentDashboard.body.children[0].eligibleNextStage).toBe(1);
+
+    await SardCompetitionConfig.updateOne(
+      { _id: "sard-competition" },
+      {
+        $set: {
+          studyMaterials: [],
+          stage2PdfUrl: "https://example.com/legacy-stage-2",
+          stage2PdfTitle: "ملف قديم للمرحلة الثانية",
+          stage3PdfUrl: "https://example.com/legacy-stage-3.pdf",
+          stage3PdfTitle: "ملف قديم للمرحلة الثالثة",
+        },
+      },
+    );
+    const legacy = await request(app)
+      .get("/api/sard/config")
+      .set("Authorization", adminToken);
+    expect(legacy.body.config.studyMaterials).toEqual([
+      {
+        stage: 2,
+        title: "ملف قديم للمرحلة الثانية",
+        url: "https://example.com/legacy-stage-2",
+      },
+      {
+        stage: 3,
+        title: "ملف قديم للمرحلة الثالثة",
+        url: "https://example.com/legacy-stage-3.pdf",
+      },
+    ]);
   });
 
   it("imports valid questions and reports invalid entries", async () => {

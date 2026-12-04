@@ -4,6 +4,11 @@ const Evaluation = require("../models/evaluation.model");
 const Assignment = require("../models/assignment.model");
 const LeaveRequest = require("../models/leaverequest.model");
 const SardEvaluation = require("../models/sardEvaluation.model");
+const {
+  getCompetitionConfig,
+  getStudentStageState,
+  getStudyMaterials,
+} = require("../utils/sardCompetition");
 
 const getParentDashboard = async (req, res, next) => {
   try {
@@ -28,6 +33,7 @@ const getParentDashboard = async (req, res, next) => {
         .json({ success: false, message: "الوالد غير موجود." });
     }
 
+    const competitionConfig = await getCompetitionConfig();
     const children = await Promise.all(
       parent.childrenIds.map(async (child) => {
         const group = await Group.findOne({ studentIds: child._id }).populate(
@@ -43,9 +49,17 @@ const getParentDashboard = async (req, res, next) => {
         })
           .sort({ createdAt: -1 })
           .populate("teacherId", "firstName lastName");
+        const stageState = child.competitionCode
+          ? await getStudentStageState(child._id, competitionConfig)
+          : {};
 
         return {
           ...child.toObject(),
+          ...stageState,
+          competitionConfig: {
+            ...competitionConfig.toObject(),
+            studyMaterials: getStudyMaterials(competitionConfig),
+          },
           group,
           evaluations,
           sardEvaluation,
