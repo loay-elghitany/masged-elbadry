@@ -587,7 +587,7 @@ const updateParent = async (req, res, next) => {
       parent.email = normalizedEmail;
     }
     applyIfPresent(parent, "phone", phone);
-    if (password !== undefined && password !== "") {
+    if (password !== undefined && password !== null && password.trim() !== "") {
       parent.password = password;
     }
     if (childrenIds !== undefined) parent.childrenIds = childrenIds;

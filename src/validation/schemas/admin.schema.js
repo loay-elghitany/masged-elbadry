@@ -40,7 +40,10 @@ const studentUpdateSchema = Joi.object({
 const teacherUpdateSchema = Joi.object({
   firstName: Joi.string().allow("").optional(),
   lastName: Joi.string().allow("").optional(),
-  email: Joi.string().email().allow("").optional(),
+  email: Joi.string()
+    .email({ tlds: { allow: false } })
+    .allow("")
+    .optional(),
   phone: Joi.string().allow("").optional(),
   password: Joi.string().min(8).allow("").optional(),
 });
@@ -48,7 +51,10 @@ const teacherUpdateSchema = Joi.object({
 const parentUpdateSchema = Joi.object({
   firstName: Joi.string().allow("").optional(),
   lastName: Joi.string().allow("").optional(),
-  email: Joi.string().email().allow("").optional(),
+  email: Joi.string()
+    .email({ tlds: { allow: false } })
+    .allow("")
+    .optional(),
   phone: Joi.string().allow("").optional(),
   password: Joi.string().min(8).allow("").optional(),
   childrenIds: Joi.array().items(objectIdSchema).optional(),

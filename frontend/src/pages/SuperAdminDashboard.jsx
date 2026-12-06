@@ -2751,7 +2751,11 @@ export default function SuperAdminDashboard() {
                     </button>
                   </div>
 
-                  <form onSubmit={handleUpdateParent} className="space-y-4">
+                  <form
+                    onSubmit={handleUpdateParent}
+                    className="space-y-4"
+                    noValidate
+                  >
                     <div className="grid gap-4 md:grid-cols-2">
                       <label className="space-y-2 text-sm text-slate-700">
                         الاسم الأول
@@ -2786,7 +2790,7 @@ export default function SuperAdminDashboard() {
                       <label className="space-y-2 text-sm text-slate-700">
                         البريد الإلكتروني
                         <input
-                          type="email"
+                          type="text"
                           value={editingParent.email}
                           onChange={(e) =>
                             handleEditingParentChange("email", e.target.value)

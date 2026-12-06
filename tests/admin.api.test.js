@@ -202,6 +202,33 @@ describe("PUT /api/admin/users/students/:id", () => {
   });
 });
 
+describe("PUT /api/admin/users/parents/:id", () => {
+  it("updates a parent with a .local email and preserves a blank password", async () => {
+    const parent = await User.create({
+      firstName: "Parent",
+      lastName: "User",
+      email: "parent@example.com",
+      password: "parentpass123",
+      role: "Parent",
+      childrenIds: [new mongoose.Types.ObjectId()],
+    });
+
+    const response = await request(app)
+      .put(`/api/admin/users/parents/${parent._id}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        email: "parent.01090167555@albadri.local",
+        password: "        ",
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body.user.email).toBe("parent.01090167555@albadri.local");
+
+    const updatedParent = await User.findById(parent._id);
+    expect(await updatedParent.comparePassword("parentpass123")).toBe(true);
+  });
+});
+
 describe("POST /api/admin/grant-points-all", () => {
   it("should grant points to all students", async () => {
     const teacher = new User({
