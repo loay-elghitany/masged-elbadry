@@ -73,6 +73,8 @@ export default function SardResultManagementModal({ student, onClose, onSaved })
       const value = scores[stage];
       if (
         progress.evaluated &&
+        value !== null &&
+        value !== undefined &&
         value !== "" &&
         Number(value) !== progress.finalScore
       ) {
@@ -163,11 +165,16 @@ export default function SardResultManagementModal({ student, onClose, onSaved })
             <div className="grid gap-3 sm:grid-cols-3">
               {stages.map(([stage, label]) => {
                 const result = profile.stageProgress[`stage${stage}`];
+                const incompleteStage1 =
+                  stage === "1" &&
+                  profile.stage1?.completionStatus === "incomplete";
                 return (
                   <label key={stage} className="space-y-2 rounded-xl border border-slate-200 p-3 text-sm font-bold">
                     {label}
                     <p className="text-xs font-normal text-slate-600">
-                      {result.evaluated
+                      {incompleteStage1
+                        ? `تقدير تشجيعي: ${profile.stage1.encouragementGrade || "غير مكتمل"}`
+                        : result.evaluated
                         ? `${result.manuallyQualified ? "مؤهل استثنائياً" : result.passed ? "مؤهل" : "غير مؤهل"} — الحد الأقصى ${result.maxScore}`
                         : "لم تُسجل نتيجة"}
                     </p>
@@ -180,10 +187,16 @@ export default function SardResultManagementModal({ student, onClose, onSaved })
                       aria-label={`نتيجة ${label}`}
                       type="number"
                       min="0"
-                      max={result.maxScore ?? undefined}
+                      max={
+                        result.maxScore ??
+                        (stage === "1" ? profile.config.stage1MaxScore : undefined)
+                      }
                       step="any"
                       disabled={!result.evaluated}
                       value={scores[stage] ?? ""}
+                      placeholder={
+                        incompleteStage1 ? "أدخل نتيجة بعد إعادة التسميع" : ""
+                      }
                       onChange={(event) =>
                         setScores((current) => ({
                           ...current,

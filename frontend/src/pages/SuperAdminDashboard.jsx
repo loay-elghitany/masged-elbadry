@@ -3898,9 +3898,22 @@ export default function SuperAdminDashboard() {
                             <td className="px-4 py-3" dir="ltr">{student.parentPhone || "—"}</td>
                             <td className="px-4 py-3">{student.talent || "—"}</td>
                             <td className="px-4 py-3 font-bold">
-                              {student.latestEvaluation
-                                ? `${student.latestEvaluation.finalScore} / ${student.latestEvaluation.maxScore}`
-                                : "لم يُقيّم بعد"}
+                              {student.latestEvaluation?.completionStatus ===
+                                "incomplete" ||
+                              student.latestEvaluation?.finalScore == null ? (
+                                student.latestEvaluation ? (
+                                  <span className="inline-flex rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-950">
+                                    تقدير تشجيعي: {student.latestEvaluation.encouragementGrade || "غير مكتمل"}
+                                  </span>
+                                ) : (
+                                  "لم يُقيّم بعد"
+                                )
+                              ) : Number.isFinite(student.latestEvaluation.finalScore) &&
+                                Number.isFinite(student.latestEvaluation.maxScore) ? (
+                                `${student.latestEvaluation.finalScore} / ${student.latestEvaluation.maxScore}`
+                              ) : (
+                                "لم يُقيّم بعد"
+                              )}
                             </td>
                             <td className="px-4 py-3">
                               <button

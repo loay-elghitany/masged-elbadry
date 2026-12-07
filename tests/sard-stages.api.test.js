@@ -567,4 +567,53 @@ describe("Sard multi-stage competition", () => {
       active: true,
     });
   });
+
+  it("converts an incomplete Stage 1 evaluation without overwriting its encouragement history", async () => {
+    const admin = await createUser("SuperAdmin");
+    const teacher = await createUser("Teacher");
+    const student = await createUser("Student", {
+      competitionCode: "BDR-902",
+    });
+    const encouragementEvaluation = await SardEvaluation.create({
+      studentId: student._id,
+      teacherId: teacher._id,
+      evaluatedBy: { teacherId: teacher._id, name: "Teacher Tester" },
+      completionStatus: "incomplete",
+      encouragementGrade: "ممتاز",
+    });
+
+    const response = await request(app)
+      .put("/api/sard/admin/override-result")
+      .set("Authorization", `Bearer ${tokenFor(admin)}`)
+      .send({
+        studentId: student._id,
+        scores: { 1: 520 },
+        reason: "إعادة تسميع كاملة",
+      });
+
+    expect(response.status).toBe(200);
+    const evaluations = await SardEvaluation.find({ studentId: student._id })
+      .sort({ createdAt: 1 })
+      .lean();
+    expect(evaluations).toHaveLength(2);
+    expect(evaluations[0]).toMatchObject({
+      _id: encouragementEvaluation._id,
+      completionStatus: "incomplete",
+      finalScore: null,
+      maxScore: null,
+      encouragementGrade: "ممتاز",
+    });
+    expect(evaluations[1]).toMatchObject({
+      completionStatus: "completed",
+      finalScore: 520,
+      maxScore: 560,
+    });
+    expect(evaluations[1].adminOverrides[0]).toMatchObject({
+      previousScore: null,
+      previousCompletionStatus: "incomplete",
+      previousEncouragementGrade: "ممتاز",
+      newScore: 520,
+      reason: "إعادة تسميع كاملة",
+    });
+  });
 });

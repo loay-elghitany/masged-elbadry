@@ -383,6 +383,91 @@ test("searches reception contestants instantly and assigns a teacher in one sele
   expect(within(contestantRow).getByText(/ولي الأمر: Ahmed Yusuf/)).toBeInTheDocument();
 });
 
+test("shows an incomplete Sard encouragement grade and allows managing its result", async () => {
+  const incompleteStudent = {
+    _id: "contestant-incomplete",
+    firstName: "Yusuf",
+    lastName: "Ahmed",
+    competitionCode: "BDR-108",
+    latestEvaluation: {
+      completionStatus: "incomplete",
+      finalScore: null,
+      maxScore: null,
+      encouragementGrade: "ممتاز",
+    },
+  };
+  const profile = {
+    student: incompleteStudent,
+    stage1: {
+      completionStatus: "incomplete",
+      encouragementGrade: "ممتاز",
+      finalScore: null,
+      maxScore: null,
+    },
+    stageProgress: {
+      stage1: {
+        evaluated: true,
+        finalScore: null,
+        maxScore: null,
+        passed: false,
+      },
+      stage2: {
+        evaluated: false,
+        finalScore: null,
+        maxScore: null,
+        passed: false,
+      },
+      stage3: {
+        evaluated: false,
+        finalScore: null,
+        maxScore: null,
+        passed: false,
+      },
+    },
+    config: { stage1MaxScore: 100 },
+    manualQualifications: [],
+  };
+  api.get.mockImplementation((url) => {
+    if (url === "/admin/sard/settings") {
+      return Promise.resolve({ data: { settings: { maxScore: 100 } } });
+    }
+    if (url === "/admin/sard/leaderboard") {
+      return Promise.resolve({ data: { students: [incompleteStudent] } });
+    }
+    if (url === "/sard/sessions") {
+      return Promise.resolve({ data: { sessions: [] } });
+    }
+    if (url === "/sard/teacher/student-stage-profile/BDR-108") {
+      return Promise.resolve({ data: profile });
+    }
+    return Promise.resolve({ data: {} });
+  });
+
+  render(
+    <MemoryRouter>
+      <SuperAdminDashboard />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "مسابقة السرد (جزء عمّ)" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "لوحة الترتيب والنتائج" }),
+  );
+
+  expect(await screen.findByText("تقدير تشجيعي: ممتاز")).toBeInTheDocument();
+  expect(screen.queryByText("null / null")).not.toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("button", { name: "إدارة النتيجة والتأهيل" }),
+  );
+  expect(
+    await screen.findByText("تقدير تشجيعي: ممتاز", { selector: "p" }),
+  ).toBeInTheDocument();
+  expect(screen.getByLabelText("نتيجة المرحلة الأولى")).toBeEnabled();
+  expect(screen.getByLabelText("نتيجة المرحلة الأولى")).toHaveAttribute(
+    "max",
+    "100",
+  );
+});
+
 test("shows the Sard registration conflict message to reception", async () => {
   const conflictMessage =
     "رقم الهاتف مسجل بالفعل باسم ولي أمر آخر (Ahmed Yusuf). يرجى التأكد من الرقم أو التسجيل بنفس اسم ولي الأمر لإضافة أبناء جدد.";

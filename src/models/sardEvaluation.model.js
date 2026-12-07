@@ -65,11 +65,17 @@ const SardEvaluationSchema = new Schema({
   scoreOverride: { type: Number, default: null, min: 0 },
   adminOverrides: [
     {
-      previousScore: { type: Number, required: true, min: 0 },
+      previousScore: { type: Number, default: null, min: 0 },
       newScore: { type: Number, required: true, min: 0 },
       reason: { type: String, trim: true, default: "" },
       changedBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
       changedAt: { type: Date, default: Date.now },
+      previousCompletionStatus: {
+        type: String,
+        enum: ["completed", "incomplete", null],
+        default: null,
+      },
+      previousEncouragementGrade: { type: String, trim: true, default: "" },
     },
   ],
   mistakes: [

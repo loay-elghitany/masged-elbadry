@@ -606,30 +606,69 @@ const overrideStudentResult = async (req, res, next) => {
         stage === 1
           ? await SardEvaluation.findOne({ studentId }).sort({ createdAt: -1 })
           : await SardAdvancedEvaluation.findOne({ studentId, stage });
-      if (
-        !evaluation ||
-        (stage === 1 && evaluation.completionStatus === "incomplete")
-      ) {
+      if (!evaluation) {
         return res.status(409).json({
           success: false,
-          message:
-            stage === 1
-              ? "لا توجد نتيجة مكتملة للمرحلة الأولى لتعديلها."
-              : `لا توجد نتيجة للمرحلة ${stage} لتعديلها.`,
+          message: `لا توجد نتيجة للمرحلة ${stage} لتعديلها.`,
         });
       }
-      if (newScore > evaluation.maxScore) {
+      const isIncompleteStage1 =
+        stage === 1 && evaluation.completionStatus === "incomplete";
+      if (stage === 1 && !isIncompleteStage1 && evaluation.completionStatus !== "completed") {
+        return res.status(409).json({
+          success: false,
+          message: "لا توجد نتيجة مكتملة للمرحلة الأولى لتعديلها.",
+        });
+      }
+      const scoreMaximum = isIncompleteStage1
+        ? config.stage1MaxScore
+        : evaluation.maxScore;
+      if (newScore > scoreMaximum) {
         return res.status(400).json({
           success: false,
           message: "لا يمكن أن تتجاوز النتيجة الدرجة النهائية للمرحلة.",
         });
       }
-      pendingUpdates.push({ stage, evaluation, newScore });
+      pendingUpdates.push({ stage, evaluation, newScore, isIncompleteStage1 });
     }
 
-    for (const { stage, evaluation, newScore } of pendingUpdates) {
+    for (const {
+      stage,
+      evaluation,
+      newScore,
+      isIncompleteStage1,
+    } of pendingUpdates) {
       const previousScore = evaluation.finalScore;
       if (stage === 1) {
+        if (isIncompleteStage1) {
+          const adminName =
+            `${req.user.firstName || ""} ${req.user.lastName || ""}`.trim() ||
+            req.user.email;
+          const completedEvaluation = await SardEvaluation.create({
+            studentId,
+            teacherId: req.user._id,
+            evaluatedBy: { teacherId: req.user._id, name: adminName },
+            completionStatus: "completed",
+            maxScore: config.stage1MaxScore,
+            scoreOverride: newScore,
+            adminOverrides: [
+              {
+                previousScore: null,
+                previousCompletionStatus: "incomplete",
+                previousEncouragementGrade: evaluation.encouragementGrade || "",
+                newScore,
+                reason,
+                changedBy: req.user._id,
+                changedAt: new Date(),
+              },
+            ],
+            createdAt: new Date(
+              Math.max(Date.now(), evaluation.createdAt.getTime() + 1),
+            ),
+          });
+          updates.push({ stage, evaluation: completedEvaluation });
+          continue;
+        }
         evaluation.scoreOverride = newScore;
       } else {
         evaluation.finalScore = newScore;
