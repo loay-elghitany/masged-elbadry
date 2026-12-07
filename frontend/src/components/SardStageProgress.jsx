@@ -8,6 +8,7 @@ const stages = [
 ];
 
 const getStageStatus = (stage) => {
+  if (stage?.manuallyQualified) return "مؤهل استثنائياً";
   if (!stage?.evaluated) return "قيد الانتظار";
   return stage.passed ? "مؤهل" : "لم يتأهل";
 };
@@ -51,7 +52,7 @@ export default function SardStageProgress({ student }) {
               <p className="mt-1 text-sm text-slate-600">{subtitle}</p>
               <span
                 className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-bold ${
-                  status === "مؤهل"
+                  status === "مؤهل" || status === "مؤهل استثنائياً"
                     ? "bg-emerald-100 text-emerald-900"
                     : status === "لم يتأهل"
                       ? "bg-rose-100 text-rose-900"

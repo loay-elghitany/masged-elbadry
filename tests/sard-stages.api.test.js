@@ -412,4 +412,159 @@ describe("Sard multi-stage competition", () => {
     });
     expect(leaderboard.body.students[1].isHonored).toBe(false);
   });
+
+  it("draws junior and full-Juz questions by age in stages 2 and 3", async () => {
+    const teacher = await createUser("Teacher");
+    const teacherToken = `Bearer ${tokenFor(teacher)}`;
+    const junior = await createUser("Student", {
+      competitionCode: "BDR-801",
+      age: 8,
+    });
+    const senior = await createUser("Student", {
+      competitionCode: "BDR-802",
+      age: 10,
+    });
+    await Promise.all([
+      createStage1Evaluation(junior, teacher, 90),
+      createStage1Evaluation(senior, teacher, 90),
+    ]);
+    const config = await SardCompetitionConfig.create({
+      _id: "sard-competition",
+      stage2MeaningsCount: 2,
+      stage2MutashabihatCount: 2,
+      stage2PassScore: 10,
+      stage3QuestionsCount: 2,
+    });
+    const bank = ["meaning", "mutashabih", "tafsir"].flatMap((category) => {
+      const stage = category === "tafsir" ? 3 : 2;
+      return [
+        {
+          stage,
+          category,
+          surah: "النبأ",
+          ageGroup: "under10",
+          questionText: `سؤال براعم ${category} 1`,
+          correctAnswer: "إجابة",
+        },
+        {
+          stage,
+          category,
+          surah: "سورة النازعات",
+          ageGroup: "under10",
+          questionText: `سؤال براعم ${category} 2`,
+          correctAnswer: "إجابة",
+        },
+        ...[1, 2].map((number) => ({
+          stage,
+          category,
+          surah: `سورة عامة ${number}`,
+          ageGroup: "over10",
+          questionText: `سؤال جزء عم ${category} ${number}`,
+          correctAnswer: "إجابة",
+        })),
+      ];
+    });
+    await SardQuestion.insertMany(bank);
+
+    const profileFor = (code, query = "") =>
+      request(app)
+        .get(`/api/sard/teacher/student-stage-profile/${code}${query}`)
+        .set("Authorization", teacherToken);
+    const juniorStage2 = await profileFor("BDR-801");
+    const seniorStage2 = await profileFor("BDR-802");
+    expect(juniorStage2.body).toMatchObject({
+      age: 8,
+      isUnder10: true,
+      syllabusLabel: expect.stringContaining("سورتا النبأ والنازعات"),
+    });
+    expect(
+      [...juniorStage2.body.randomQuestions.meaning, ...juniorStage2.body.randomQuestions.mutashabih]
+        .every((question) => question.ageGroup === "under10"),
+    ).toBe(true);
+    expect(seniorStage2.body.isUnder10).toBe(false);
+    expect(
+      [...seniorStage2.body.randomQuestions.meaning, ...seniorStage2.body.randomQuestions.mutashabih]
+        .every((question) => question.ageGroup === "over10"),
+    ).toBe(true);
+
+    await SardAdvancedEvaluation.insertMany(
+      [junior, senior].map((student) => ({
+        studentId: student._id,
+        stage: 2,
+        evaluatedBy: { teacherId: teacher._id, name: "Teacher Tester" },
+        breakdown: {},
+        finalScore: 20,
+        maxScore: 24,
+        passed: true,
+      })),
+    );
+    const juniorStage3 = await profileFor("BDR-801");
+    const seniorStage3 = await profileFor("BDR-802");
+    expect(juniorStage3.body.eligibleNextStage).toBe(3);
+    expect(juniorStage3.body.randomQuestions.tafsir.every(
+      (question) => question.ageGroup === "under10",
+    )).toBe(true);
+    expect(seniorStage3.body.randomQuestions.tafsir.every(
+      (question) => question.ageGroup === "over10",
+    )).toBe(true);
+    const manuallySwitched = await profileFor("BDR-801", "?ageTrack=over10");
+    expect(manuallySwitched.body.isUnder10).toBe(false);
+    expect(manuallySwitched.body.randomQuestions.tafsir.every(
+      (question) => question.ageGroup === "over10",
+    )).toBe(true);
+    await config.deleteOne();
+  });
+
+  it("lets a SuperAdmin override a score, grant stage qualification, and book that stage", async () => {
+    const admin = await createUser("SuperAdmin");
+    const teacher = await createUser("Teacher");
+    const student = await createUser("Student", {
+      competitionCode: "BDR-901",
+      gender: "male",
+    });
+    await createStage1Evaluation(student, teacher, 50);
+    const session = await SardSession.create({
+      title: "جلسة استثنائية للمرحلة الثانية",
+      date: "2027-02-01",
+      stage: 2,
+    });
+
+    const override = await request(app)
+      .put("/api/sard/admin/override-result")
+      .set("Authorization", `Bearer ${tokenFor(admin)}`)
+      .send({
+        studentId: student._id,
+        scores: { 1: 30 },
+        reason: "إعادة تسميع أمام اللجنة",
+        manualQualification: {
+          qualifiedStage: 2,
+          enabled: true,
+          reason: "إعادة تسميع أمام اللجنة",
+        },
+      });
+    expect(override.status).toBe(200);
+    const evaluation = await SardEvaluation.findOne({ studentId: student._id });
+    expect(evaluation.finalScore).toBe(30);
+    expect(evaluation.adminOverrides).toHaveLength(1);
+    expect(evaluation.adminOverrides[0].reason).toBe("إعادة تسميع أمام اللجنة");
+
+    const booking = await request(app)
+      .post("/api/sard/book-session")
+      .set("Authorization", `Bearer ${tokenFor(student)}`)
+      .send({
+        studentId: student._id,
+        sessionId: session._id,
+        gender: "male",
+      });
+    expect(booking.status).toBe(200);
+    const profile = await request(app)
+      .get("/api/sard/teacher/student-stage-profile/BDR-901")
+      .set("Authorization", `Bearer ${tokenFor(teacher)}`);
+    expect(profile.body.eligibleNextStage).toBe(2);
+    expect(profile.body.manualQualifications[0]).toMatchObject({
+      qualifiedStage: 2,
+      reason: "إعادة تسميع أمام اللجنة",
+      active: true,
+    });
+  });
 });

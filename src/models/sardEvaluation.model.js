@@ -62,6 +62,16 @@ const SardEvaluationSchema = new Schema({
     default: null,
     min: 0,
   },
+  scoreOverride: { type: Number, default: null, min: 0 },
+  adminOverrides: [
+    {
+      previousScore: { type: Number, required: true, min: 0 },
+      newScore: { type: Number, required: true, min: 0 },
+      reason: { type: String, trim: true, default: "" },
+      changedBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
+      changedAt: { type: Date, default: Date.now },
+    },
+  ],
   mistakes: [
     {
       surahName: { type: String, required: true, trim: true },
@@ -97,6 +107,9 @@ SardEvaluationSchema.pre("validate", function () {
       this.alertCount * this.alertPenalty -
       this.correctionCount * this.correctionPenalty,
   );
+  if (Number.isFinite(this.scoreOverride)) {
+    this.finalScore = this.scoreOverride;
+  }
 });
 
 SardEvaluationSchema.index({ studentId: 1, createdAt: -1 });

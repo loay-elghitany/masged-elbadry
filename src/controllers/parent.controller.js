@@ -7,7 +7,7 @@ const SardEvaluation = require("../models/sardEvaluation.model");
 const {
   getCompetitionConfig,
   getStudentStageState,
-  getStudyMaterials,
+  getPublicCompetitionConfig,
 } = require("../utils/sardCompetition");
 
 const getParentDashboard = async (req, res, next) => {
@@ -56,10 +56,7 @@ const getParentDashboard = async (req, res, next) => {
         return {
           ...child.toObject(),
           ...stageState,
-          competitionConfig: {
-            ...competitionConfig.toObject(),
-            studyMaterials: getStudyMaterials(competitionConfig),
-          },
+          competitionConfig: getPublicCompetitionConfig(competitionConfig),
           group,
           evaluations,
           sardEvaluation,

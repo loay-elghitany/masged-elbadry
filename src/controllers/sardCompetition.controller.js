@@ -7,8 +7,10 @@ const SardSession = require("../models/sardSession.model");
 const {
   getCompetitionConfig,
   getStudyMaterials,
+  getPublicCompetitionConfig,
   getStudentStageState,
   getFinalLeaderboard,
+  JUNIOR_SURAHS,
 } = require("../utils/sardCompetition");
 const { questionSchema } = require("../validation/schemas/sardCompetition.schema");
 
@@ -22,7 +24,7 @@ const getConfig = async (req, res, next) => {
   try {
     const config = await getCompetitionConfig();
     return res.json({
-      config: { ...config.toObject(), studyMaterials: getStudyMaterials(config) },
+      config: getPublicCompetitionConfig(config),
     });
   } catch (error) {
     return next(error);
@@ -49,6 +51,14 @@ const updateConfig = async (req, res, next) => {
         message: "يجب ألا يتجاوز حد اجتياز المرحلة الثانية مجموع درجاتها.",
       });
     }
+    const stage3MaxScore =
+      nextConfig.stage3QuestionsCount * nextConfig.stage3PointsPerQuestion;
+    if (nextConfig.stage3PassScore > stage3MaxScore) {
+      return res.status(400).json({
+        success: false,
+        message: "يجب ألا يتجاوز حد اجتياز المرحلة الثالثة مجموع درجاتها.",
+      });
+    }
 
     Object.assign(config, req.body);
     if (Array.isArray(req.body.studyMaterials)) {
@@ -63,10 +73,7 @@ const updateConfig = async (req, res, next) => {
     await config.save();
     return res.json({
       success: true,
-      config: {
-        ...config.toObject(),
-        studyMaterials: getStudyMaterials(config),
-      },
+      config: getPublicCompetitionConfig(config),
     });
   } catch (error) {
     return next(error);
@@ -105,7 +112,7 @@ const uploadStudyPdf = async (req, res, next) => {
     return res.json({
       success: true,
       url: req.file.path,
-      config: { ...config.toObject(), studyMaterials: getStudyMaterials(config) },
+      config: getPublicCompetitionConfig(config),
     });
   } catch (error) {
     return next(error);
@@ -237,7 +244,11 @@ const deleteQuestion = async (req, res, next) => {
   }
 };
 
-const getRandomQuestions = async (stage, config) => {
+const getRandomQuestions = async (
+  stage,
+  config,
+  { isUnder10 = false, redrawCategory, excludeIds = [] } = {},
+) => {
   const categories =
     stage === 2
       ? [
@@ -247,13 +258,70 @@ const getRandomQuestions = async (stage, config) => {
       : [["tafsir", config.stage3QuestionsCount]];
 
   const questions = {};
-  for (const [category, count] of categories) {
-    questions[category] = await SardQuestion.aggregate([
-      { $match: { stage, category, isActive: true } },
-      { $sample: { size: count } },
-    ]);
+  const requestedCategories = redrawCategory
+    ? categories.filter(([category]) => category === redrawCategory)
+    : categories;
+  for (const [category, count] of requestedCategories) {
+    const match = {
+      stage,
+      category,
+      isActive: true,
+      ...(isUnder10 ? {} : { ageGroup: { $ne: "under10" } }),
+      ...(excludeIds.length ? { _id: { $nin: excludeIds } } : {}),
+    };
+    const draw = (query, size) =>
+      SardQuestion.aggregate([{ $match: query }, { $sample: { size } }]);
+    if (isUnder10) {
+      const junior = await draw(
+        {
+          ...match,
+          $or: [
+            ...JUNIOR_SURAHS.flatMap((surah) => [
+              { surah: { $regex: surah } },
+              { surahName: { $regex: surah } },
+            ]),
+            { ageGroup: "under10" },
+          ],
+        },
+        count,
+      );
+      if (junior.length < count) {
+        const remainingIds = [...excludeIds, ...junior.map((item) => item._id)];
+        const fallback = await draw(
+          {
+            ...match,
+            ...(remainingIds.length ? { _id: { $nin: remainingIds } } : {}),
+          },
+          count - junior.length,
+        );
+        questions[category] = [...junior, ...fallback];
+      } else {
+        questions[category] = junior;
+      }
+    } else {
+      questions[category] = await draw(match, count);
+    }
   }
   return questions;
+};
+
+const calculateAge = (student) => {
+  if (student.birthDate) {
+    const birthDate = new Date(student.birthDate);
+    if (!Number.isNaN(birthDate.getTime())) {
+      const now = new Date();
+      let age = now.getFullYear() - birthDate.getFullYear();
+      if (
+        now.getMonth() < birthDate.getMonth() ||
+        (now.getMonth() === birthDate.getMonth() &&
+          now.getDate() < birthDate.getDate())
+      ) {
+        age -= 1;
+      }
+      return age >= 0 ? age : null;
+    }
+  }
+  return Number.isFinite(student.age) ? student.age : null;
 };
 
 const getTeacherStudentStageProfile = async (req, res, next) => {
@@ -263,7 +331,7 @@ const getTeacherStudentStageProfile = async (req, res, next) => {
       role: "Student",
       competitionCode: code,
     }).select(
-      "_id firstName lastName competitionCode ageOrGrade gender",
+      "_id firstName lastName competitionCode ageOrGrade gender age birthDate",
     );
     if (!student) {
       return res.status(404).json({
@@ -273,13 +341,59 @@ const getTeacherStudentStageProfile = async (req, res, next) => {
     }
     const config = await getCompetitionConfig();
     const state = await getStudentStageState(student._id, config);
+    if (
+      req.query.ageTrack !== undefined &&
+      !["under10", "over10"].includes(req.query.ageTrack)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "المسار العمري المحدد غير صالح.",
+      });
+    }
+    const age = calculateAge(student);
+    const isUnder10 =
+      req.query.ageTrack === "under10"
+        ? true
+        : req.query.ageTrack === "over10"
+          ? false
+          : age !== null && age < 10;
+    const redrawCategory = req.query.redrawCategory;
+    if (
+      redrawCategory &&
+      !["meaning", "mutashabih", "tafsir"].includes(redrawCategory)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "تصنيف السؤال المحدد غير صالح.",
+      });
+    }
+    const excludeIds = String(req.query.excludeIds || "")
+      .split(",")
+      .filter(Boolean);
+    if (excludeIds.some((id) => !mongoose.isValidObjectId(id))) {
+      return res.status(400).json({
+        success: false,
+        message: "معرف السؤال المستثنى غير صالح.",
+      });
+    }
     const randomQuestions = [2, 3].includes(state.eligibleNextStage)
-      ? await getRandomQuestions(state.eligibleNextStage, config)
+      ? await getRandomQuestions(state.eligibleNextStage, config, {
+          isUnder10,
+          redrawCategory,
+          excludeIds,
+        })
       : {};
+    const syllabusLabel = isUnder10
+      ? "مقرر البراعم (أقل من 10 سنوات): سورتا النبأ والنازعات"
+      : "مقرر الناشئة (10 سنوات فأكثر): جزء عمّ كاملاً";
     return res.json({
       student,
       ...state,
-      config,
+      age,
+      isUnder10,
+      ageTrack: isUnder10 ? "under10" : "over10",
+      syllabusLabel,
+      config: getPublicCompetitionConfig(config),
       randomQuestions,
     });
   } catch (error) {
@@ -331,7 +445,11 @@ const submitStageEvaluation = async (req, res, next) => {
       const mutashabihat = req.body.mutashabihatResults;
       if (
         meanings?.length !== config.stage2MeaningsCount ||
-        meanings.some((result) => typeof result !== "boolean") ||
+        meanings.some(
+          (result) =>
+            typeof result !== "boolean" &&
+            !["full", "half", "zero"].includes(result),
+        ) ||
         mutashabihat?.length !== config.stage2MutashabihatCount
       ) {
         return res.status(400).json({
@@ -339,12 +457,19 @@ const submitStageEvaluation = async (req, res, next) => {
           message: "عدد إجابات المرحلة الثانية لا يطابق إعدادات المسابقة.",
         });
       }
-      const meaningsCorrect = meanings.filter(Boolean).length;
+      const meaningScores = meanings.map((result) =>
+        getItemScore(
+          result === true ? "full" : result === false ? "zero" : result,
+          config.stage2PointsPerMeaning,
+        ),
+      );
+      const meaningsCorrect = meanings.filter(
+        (result) => result === true || result === "full",
+      ).length;
       const mutashabihatScores = mutashabihat.map((result) =>
         getItemScore(result, config.stage2PointsPerMutashabih),
       );
-      const meaningsScore =
-        meaningsCorrect * config.stage2PointsPerMeaning;
+      const meaningsScore = meaningScores.reduce((sum, score) => sum + score, 0);
       const mutashabihatScore = mutashabihatScores.reduce(
         (sum, score) => sum + score,
         0,
@@ -381,7 +506,7 @@ const submitStageEvaluation = async (req, res, next) => {
       const tafsirScore = tafsirScores.reduce((sum, score) => sum + score, 0);
       finalScore = tafsirScore;
       maxScore = config.stage3QuestionsCount * config.stage3PointsPerQuestion;
-      passed = true;
+      passed = finalScore >= config.stage3PassScore;
       breakdown = {
         meaningsCorrect: 0,
         meaningsTotal: 0,
@@ -444,8 +569,121 @@ const getPublicFinalLeaderboard = async (req, res, next) => {
   try {
     const config = await getCompetitionConfig();
     return res.json({
-      config,
+      config: getPublicCompetitionConfig(config),
       students: await getFinalLeaderboard(config),
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const overrideStudentResult = async (req, res, next) => {
+  try {
+    const { studentId, scores, manualQualification, reason = "" } = req.body;
+    if (!mongoose.isValidObjectId(studentId)) {
+      return res.status(400).json({
+        success: false,
+        message: "معرف المتسابق غير صالح.",
+      });
+    }
+    const student = await User.findOne({
+      _id: studentId,
+      role: "Student",
+      competitionCode: { $exists: true, $ne: "" },
+    });
+    if (!student) {
+      return res.status(404).json({
+        success: false,
+        message: "المتسابق غير موجود.",
+      });
+    }
+    const config = await getCompetitionConfig();
+    const updates = [];
+    const pendingUpdates = [];
+    for (const [stageString, newScore] of Object.entries(scores || {})) {
+      const stage = Number(stageString);
+      const evaluation =
+        stage === 1
+          ? await SardEvaluation.findOne({ studentId }).sort({ createdAt: -1 })
+          : await SardAdvancedEvaluation.findOne({ studentId, stage });
+      if (
+        !evaluation ||
+        (stage === 1 && evaluation.completionStatus === "incomplete")
+      ) {
+        return res.status(409).json({
+          success: false,
+          message:
+            stage === 1
+              ? "لا توجد نتيجة مكتملة للمرحلة الأولى لتعديلها."
+              : `لا توجد نتيجة للمرحلة ${stage} لتعديلها.`,
+        });
+      }
+      if (newScore > evaluation.maxScore) {
+        return res.status(400).json({
+          success: false,
+          message: "لا يمكن أن تتجاوز النتيجة الدرجة النهائية للمرحلة.",
+        });
+      }
+      pendingUpdates.push({ stage, evaluation, newScore });
+    }
+
+    for (const { stage, evaluation, newScore } of pendingUpdates) {
+      const previousScore = evaluation.finalScore;
+      if (stage === 1) {
+        evaluation.scoreOverride = newScore;
+      } else {
+        evaluation.finalScore = newScore;
+        evaluation.passed =
+          newScore >=
+          (stage === 2 ? config.stage2PassScore : config.stage3PassScore);
+      }
+      evaluation.adminOverrides.push({
+        previousScore,
+        newScore,
+        reason,
+        changedBy: req.user._id,
+        changedAt: new Date(),
+      });
+      await evaluation.save();
+      updates.push({ stage, evaluation });
+    }
+
+    if (manualQualification) {
+      const { qualifiedStage, enabled, reason: qualificationReason = "" } =
+        manualQualification;
+      const active = config.manualQualifications.filter(
+        (qualification) =>
+          String(qualification.studentId) === String(studentId) &&
+          qualification.qualifiedStage === qualifiedStage &&
+          qualification.active !== false,
+      );
+      if (enabled && !active.length) {
+        config.manualQualifications.push({
+          studentId,
+          qualifiedStage,
+          reason: qualificationReason || reason,
+          grantedBy: req.user._id,
+          grantedAt: new Date(),
+          active: true,
+        });
+      } else if (!enabled) {
+        active.forEach((qualification) => {
+          qualification.active = false;
+          qualification.revokedBy = req.user._id;
+          qualification.revokedAt = new Date();
+        });
+      }
+      await config.save();
+    }
+
+    return res.json({
+      success: true,
+      updates,
+      manualQualifications: config.manualQualifications.filter(
+        (qualification) =>
+          String(qualification.studentId) === String(studentId) &&
+          qualification.active !== false,
+      ),
     });
   } catch (error) {
     return next(error);
@@ -474,8 +712,7 @@ const getFamilyCompetitionProgress = async (students, config) => {
         finalScore: finalRank?.totalScore ?? null,
         ceremonyNote: config.ceremonyNote,
         competitionConfig: {
-          ...config.toObject(),
-          studyMaterials: getStudyMaterials(config),
+          ...getPublicCompetitionConfig(config),
         },
       };
     }),
@@ -493,6 +730,7 @@ module.exports = {
   deleteQuestion,
   getTeacherStudentStageProfile,
   submitStageEvaluation,
+  overrideStudentResult,
   getPublicFinalLeaderboard,
   getRandomQuestions,
   getFamilyCompetitionProgress,

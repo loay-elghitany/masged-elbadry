@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import api from "../api/axios";
 import { getApiErrorMessage } from "../utils/apiError";
+import SardResultManagementModal from "./SardResultManagementModal";
 
-export default function SardFinalLeaderboardPanel({ active }) {
+export default function SardFinalLeaderboardPanel({ active, onResultsChanged }) {
   const [students, setStudents] = useState([]);
   const [search, setSearch] = useState("");
   const [selectedHonoree, setSelectedHonoree] = useState(null);
+  const [selectedResultStudent, setSelectedResultStudent] = useState(null);
   const [status, setStatus] = useState("");
   const [working, setWorking] = useState(false);
 
@@ -146,7 +148,7 @@ export default function SardFinalLeaderboardPanel({ active }) {
         <table className="w-full min-w-[900px] text-right text-sm">
           <thead className="bg-amber-50 text-slate-700">
             <tr>
-              {["الترتيب", "الكود", "اسم الطالب", "المرحلة الأولى", "المرحلة الثانية", "المرحلة الثالثة", "المجموع", "التكريم", "الشهادة"].map((heading) => (
+              {["الترتيب", "الكود", "اسم الطالب", "المرحلة الأولى", "المرحلة الثانية", "المرحلة الثالثة", "المجموع", "التكريم", "الشهادة", "إدارة النتيجة"].map((heading) => (
                 <th key={heading} className="px-3 py-3 font-extrabold">{heading}</th>
               ))}
             </tr>
@@ -169,6 +171,15 @@ export default function SardFinalLeaderboardPanel({ active }) {
                   )}
                 </td>
                 <td className="px-3 py-3">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedResultStudent(student)}
+                    className="rounded-lg bg-amber-100 px-3 py-2 text-xs font-extrabold text-amber-950"
+                  >
+                    إدارة النتيجة والتأهيل
+                  </button>
+                </td>
+                <td className="px-3 py-3">
                   {student.isHonored && (
                     <button
                       type="button"
@@ -183,7 +194,7 @@ export default function SardFinalLeaderboardPanel({ active }) {
             ))}
             {!filteredStudents.length && (
               <tr>
-                <td colSpan="9" className="px-4 py-8 text-center text-slate-500">
+                <td colSpan="10" className="px-4 py-8 text-center text-slate-500">
                   لا يوجد متأهلون نهائيون حتى الآن.
                 </td>
               </tr>
@@ -239,6 +250,16 @@ export default function SardFinalLeaderboardPanel({ active }) {
             </div>
           </div>
         </div>
+      )}
+      {selectedResultStudent && (
+        <SardResultManagementModal
+          student={selectedResultStudent}
+          onClose={() => setSelectedResultStudent(null)}
+          onSaved={async () => {
+            await loadLeaderboard();
+            await onResultsChanged?.();
+          }}
+        />
       )}
     </section>
   );

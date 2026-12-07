@@ -20,6 +20,7 @@ const initialConfig = {
   stage3PdfTitle: "حقيبة المرحلة الثالثة: التفسير ومعاني آيات جزء عمّ",
   stage3QuestionsCount: 5,
   stage3PointsPerQuestion: 10,
+  stage3PassScore: 0,
   finalRankingMode: "stage2_plus_stage3",
   honorsTopCount: 30,
   ceremonyNote: "",
@@ -39,6 +40,7 @@ export default function SardAdminStagesPanel({ active, refreshKey }) {
   const [questions, setQuestions] = useState([]);
   const [questionForm, setQuestionForm] = useState({
     surahName: "",
+    ageGroup: "all",
     questionText: "",
     options: "",
     correctAnswer: "",
@@ -178,6 +180,7 @@ export default function SardAdminStagesPanel({ active, refreshKey }) {
         stage: questionStage,
         category: questionCategory,
         surahName: questionForm.surahName,
+        ageGroup: questionForm.ageGroup,
         questionText: questionForm.questionText,
         options: questionForm.options
           .split("\n")
@@ -187,6 +190,7 @@ export default function SardAdminStagesPanel({ active, refreshKey }) {
       });
       setQuestionForm({
         surahName: "",
+        ageGroup: "all",
         questionText: "",
         options: "",
         correctAnswer: "",
@@ -272,6 +276,7 @@ export default function SardAdminStagesPanel({ active, refreshKey }) {
     ["stage2PassScore", "حد اجتياز المرحلة الثانية"],
     ["stage3QuestionsCount", "عدد أسئلة التفسير"],
     ["stage3PointsPerQuestion", "درجة سؤال التفسير"],
+    ["stage3PassScore", "حد اجتياز المرحلة الثالثة"],
     ["honorsTopCount", "عدد المكرّمين"],
   ];
 
@@ -571,6 +576,23 @@ export default function SardAdminStagesPanel({ active, refreshKey }) {
               }
               className={inputClass}
             />
+          </label>
+          <label className="space-y-1 text-sm font-bold">
+            الفئة العمرية للمقرر
+            <select
+              value={questionForm.ageGroup}
+              onChange={(event) =>
+                setQuestionForm((current) => ({
+                  ...current,
+                  ageGroup: event.target.value,
+                }))
+              }
+              className={inputClass}
+            >
+              <option value="all">كل الأعمار</option>
+              <option value="under10">أقل من 10 سنوات</option>
+              <option value="over10">10 سنوات فأكثر</option>
+            </select>
           </label>
           <label className="space-y-1 text-sm font-bold sm:col-span-2">
             نص السؤال

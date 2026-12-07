@@ -3,6 +3,8 @@ const SardEvaluation = require("../models/sardEvaluation.model");
 const SardAdvancedEvaluation = require("../models/sardAdvancedEvaluation.model");
 const SardCompetitionConfig = require("../models/sardCompetitionConfig.model");
 
+const JUNIOR_SURAHS = ["النبأ", "النازعات"];
+
 const getCompetitionConfig = async () =>
   SardCompetitionConfig.findByIdAndUpdate(
     "sard-competition",
@@ -21,6 +23,14 @@ const getStudyMaterials = (config) => {
       url: config[`stage${stage}PdfUrl`] || "",
     }))
     .filter((material) => material.url);
+};
+
+const getPublicCompetitionConfig = (config) => {
+  const { manualQualifications, ...publicConfig } = config.toObject();
+  return {
+    ...publicConfig,
+    studyMaterials: getStudyMaterials(config),
+  };
 };
 
 const normalizeStage1Score = (evaluation, config) => {
@@ -44,6 +54,18 @@ const getStudentStageState = async (studentId, config) => {
   ]);
   const stage2 = advanced.find((evaluation) => evaluation.stage === 2) || null;
   const stage3 = advanced.find((evaluation) => evaluation.stage === 3) || null;
+  const activeQualifications = (competitionConfig.manualQualifications || [])
+    .filter(
+      (qualification) =>
+        qualification.active !== false &&
+        String(qualification.studentId) === String(studentId),
+    );
+  const manuallyQualifiedForStage2 = activeQualifications.some(
+    (qualification) => qualification.qualifiedStage === 2,
+  );
+  const manuallyQualifiedForStage3 = activeQualifications.some(
+    (qualification) => qualification.qualifiedStage === 3,
+  );
   const normalizedStage1Score = normalizeStage1Score(stage1, competitionConfig);
   const stage1Passed =
     normalizedStage1Score !== null &&
@@ -51,13 +73,23 @@ const getStudentStageState = async (studentId, config) => {
   const stage2Passed = Boolean(stage2?.passed);
 
   let eligibleNextStage;
-  if (!stage1) {
+  if (manuallyQualifiedForStage2 && !stage2) {
+    eligibleNextStage = 2;
+  } else if (manuallyQualifiedForStage3 && !stage3) {
+    eligibleNextStage = 3;
+  } else if (stage2 && !stage2Passed && !manuallyQualifiedForStage3) {
+    eligibleNextStage = "eliminated";
+  } else if (!stage1) {
     eligibleNextStage = 1;
   } else if (!stage1Passed) {
     eligibleNextStage = "eliminated";
   } else if (competitionConfig.stage2Enabled && !stage2) {
     eligibleNextStage = 2;
-  } else if (competitionConfig.stage2Enabled && !stage2Passed) {
+  } else if (
+    competitionConfig.stage2Enabled &&
+    !stage2Passed &&
+    !manuallyQualifiedForStage3
+  ) {
     eligibleNextStage = "eliminated";
   } else if (competitionConfig.stage3Enabled && !stage3) {
     eligibleNextStage = 3;
@@ -75,6 +107,7 @@ const getStudentStageState = async (studentId, config) => {
       : null,
     stage2,
     stage3,
+    manualQualifications: activeQualifications,
     eligibleNextStage,
     stageProgress: {
       stage1: {
@@ -89,12 +122,14 @@ const getStudentStageState = async (studentId, config) => {
         finalScore: stage2?.finalScore ?? null,
         maxScore: stage2?.maxScore ?? null,
         passed: stage2Passed,
+        manuallyQualified: manuallyQualifiedForStage2,
       },
       stage3: {
         evaluated: Boolean(stage3),
         finalScore: stage3?.finalScore ?? null,
         maxScore: stage3?.maxScore ?? null,
-        passed: Boolean(stage3),
+        passed: Boolean(stage3?.passed),
+        manuallyQualified: manuallyQualifiedForStage3,
       },
     },
   };
@@ -139,7 +174,12 @@ const getFinalLeaderboard = async (config) => {
     if (
       stage1Score === null ||
       stage1Score < competitionConfig.stage1PassScore ||
-      (competitionConfig.stage2Enabled && (!stage2 || !stage2.passed)) ||
+      (competitionConfig.stage2Enabled &&
+        (!stage2 || (!stage2.passed && !activeManualQualification(
+          competitionConfig,
+          id,
+          3,
+        )))) ||
       (competitionConfig.stage3Enabled && !stage3)
     ) {
       return [];
@@ -184,10 +224,20 @@ const getFinalLeaderboard = async (config) => {
   }));
 };
 
+const activeManualQualification = (config, studentId, stage) =>
+  (config.manualQualifications || []).some(
+    (qualification) =>
+      qualification.active !== false &&
+      String(qualification.studentId) === String(studentId) &&
+      qualification.qualifiedStage === stage,
+  );
+
 module.exports = {
   getCompetitionConfig,
   getStudyMaterials,
+  getPublicCompetitionConfig,
   getStudentStageState,
   getFinalLeaderboard,
   normalizeStage1Score,
+  JUNIOR_SURAHS,
 };

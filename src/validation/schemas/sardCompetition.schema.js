@@ -23,6 +23,7 @@ const competitionConfigSchema = Joi.object({
   stage3PdfTitle: Joi.string().allow(""),
   stage3QuestionsCount: Joi.number().integer().min(1),
   stage3PointsPerQuestion: Joi.number().min(0),
+  stage3PassScore: Joi.number().min(0),
   finalRankingMode: Joi.string().valid("stage2_plus_stage3", "all_stages"),
   honorsTopCount: Joi.number().integer().min(1),
   ceremonyNote: Joi.string().allow(""),
@@ -32,6 +33,8 @@ const questionSchema = Joi.object({
   stage: Joi.number().valid(2, 3).required(),
   category: Joi.string().valid("meaning", "mutashabih", "tafsir").required(),
   surahName: Joi.string().allow("").default(""),
+  surah: Joi.string().allow("").default(""),
+  ageGroup: Joi.string().valid("all", "under10", "over10").default("all"),
   questionText: Joi.string().trim().min(1).required(),
   options: Joi.array().items(Joi.string().allow("")).default([]),
   correctAnswer: Joi.string().trim().min(1).required(),
@@ -42,6 +45,8 @@ const questionUpdateSchema = Joi.object({
   stage: Joi.number().valid(2, 3),
   category: Joi.string().valid("meaning", "mutashabih", "tafsir"),
   surahName: Joi.string().allow(""),
+  surah: Joi.string().allow(""),
+  ageGroup: Joi.string().valid("all", "under10", "over10"),
   questionText: Joi.string().trim().min(1),
   options: Joi.array().items(Joi.string().allow("")),
   correctAnswer: Joi.string().trim().min(1),
@@ -53,7 +58,10 @@ const stageEvaluationSchema = Joi.object({
     .pattern(/^[a-fA-F0-9]{24}$/)
     .required(),
   stage: Joi.number().valid(2, 3).required(),
-  meaningResults: Joi.array().items(Joi.boolean()),
+  meaningResults: Joi.array().items(
+    Joi.boolean(),
+    Joi.string().valid("full", "half", "zero"),
+  ),
   mutashabihatResults: Joi.array().items(
     Joi.string().valid("full", "half", "zero"),
   ),
@@ -63,9 +71,27 @@ const stageEvaluationSchema = Joi.object({
   teacherNote: Joi.string().allow("").max(2000),
 });
 
+const adminResultOverrideSchema = Joi.object({
+  studentId: Joi.string()
+    .pattern(/^[a-fA-F0-9]{24}$/)
+    .required(),
+  scores: Joi.object({
+    1: Joi.number().min(0),
+    2: Joi.number().min(0),
+    3: Joi.number().min(0),
+  }).min(1),
+  manualQualification: Joi.object({
+    qualifiedStage: Joi.number().valid(2, 3).required(),
+    enabled: Joi.boolean().required(),
+    reason: Joi.string().trim().max(1000).allow("").default(""),
+  }),
+  reason: Joi.string().trim().max(1000).allow("").default(""),
+}).or("scores", "manualQualification");
+
 module.exports = {
   competitionConfigSchema,
   questionSchema,
   questionUpdateSchema,
   stageEvaluationSchema,
+  adminResultOverrideSchema,
 };

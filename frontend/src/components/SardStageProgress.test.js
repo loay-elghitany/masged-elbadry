@@ -62,3 +62,25 @@ test("shows each advanced-stage study file and connects its open and download ac
     "متشابهات جزء عمّ",
   );
 });
+
+test("labels a manually qualified next stage as an exceptional qualification", () => {
+  render(
+    <SardStageProgress
+      student={{
+        competitionCode: "BDR-102",
+        stageProgress: {
+          stage1: { evaluated: true, passed: false },
+          stage2: {
+            evaluated: false,
+            passed: false,
+            manuallyQualified: true,
+          },
+          stage3: { evaluated: false, passed: false },
+        },
+        competitionConfig: {},
+      }}
+    />,
+  );
+
+  expect(screen.getByText("مؤهل استثنائياً")).toBeInTheDocument();
+});

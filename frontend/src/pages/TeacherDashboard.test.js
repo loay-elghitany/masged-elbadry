@@ -276,3 +276,113 @@ test("teacher can submit an incomplete Sard participation assessment without num
     );
   });
 });
+
+test("teacher can switch age tracks and grade advanced questions with three quick buttons", async () => {
+  const profileForTrack = (track = "under10") => ({
+    student: {
+      _id: "contestant-3",
+      firstName: "Omar",
+      lastName: "Tester",
+      competitionCode: "BDR-107",
+    },
+    eligibleNextStage: 2,
+    stageProgress: {
+      stage1: { evaluated: true, finalScore: 90, maxScore: 100, passed: true },
+      stage2: { evaluated: false, finalScore: null, maxScore: null, passed: false },
+      stage3: { evaluated: false, finalScore: null, maxScore: null, passed: false },
+    },
+    age: 8,
+    isUnder10: track === "under10",
+    ageTrack: track,
+    syllabusLabel:
+      track === "under10"
+        ? "مقرر البراعم (أقل من 10 سنوات): سورتا النبأ والنازعات"
+        : "مقرر الناشئة (10 سنوات فأكثر): جزء عمّ كاملاً",
+    config: {
+      stage1PassScore: 500,
+      stage2PassScore: 6,
+      stage2MeaningsCount: 1,
+      stage2PointsPerMeaning: 2,
+      stage2MutashabihatCount: 1,
+      stage2PointsPerMutashabih: 10,
+      stage3QuestionsCount: 1,
+      stage3PointsPerQuestion: 10,
+      stage3PassScore: 0,
+    },
+    randomQuestions: {
+      meaning: [
+        {
+          _id: "meaning-1",
+          surah: "النبأ",
+          questionText: "ما معنى الكلمة؟",
+          correctAnswer: "المعنى",
+        },
+      ],
+      mutashabih: [
+        {
+          _id: "mutashabih-1",
+          questionText: "أكمل المتشابه",
+          correctAnswer: "الإجابة",
+        },
+      ],
+    },
+  });
+
+  api.get.mockImplementation((url, options) => {
+    if (url === "/teacher/students-with-evaluations") {
+      return Promise.resolve({ data: { students: [] } });
+    }
+    if (url === "/teacher/sard/settings") {
+      return Promise.resolve({ data: { settings: { maxScore: 100 } } });
+    }
+    if (url === "/teacher/sard/students") {
+      return Promise.resolve({
+        data: {
+          students: [
+            {
+              _id: "contestant-3",
+              firstName: "Omar",
+              lastName: "Tester",
+              competitionCode: "BDR-107",
+            },
+          ],
+        },
+      });
+    }
+    if (url.startsWith("/sard/teacher/student-stage-profile/")) {
+      return Promise.resolve({
+        data: profileForTrack(options?.params?.ageTrack || "under10"),
+      });
+    }
+    return Promise.resolve({ data: {} });
+  });
+  api.post.mockResolvedValue({ data: {} });
+
+  render(
+    <MemoryRouter>
+      <TeacherDashboard />
+    </MemoryRouter>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "تقييم السرد القرآني" }));
+  await screen.findByRole("option", { name: /BDR-107/ });
+  fireEvent.change(screen.getByLabelText("المتسابق المسجل في المسابقة"), {
+    target: { value: "contestant-3" },
+  });
+
+  expect(await screen.findByText("براعم - النبأ والنازعات")).toBeInTheDocument();
+  fireEvent.click(screen.getAllByRole("button", { name: "✓ صحيح (Full Score)" })[0]);
+  fireEvent.click(screen.getAllByRole("button", { name: "½ نصف (Half Score)" })[1]);
+  expect(
+    screen.getByText("الدرجة المحسوبة تلقائياً: 7 / 12"),
+  ).toBeInTheDocument();
+  expect(screen.getByText("مؤهل مبدئياً — حد النجاح 6")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "التبديل إلى 10+" }));
+  await waitFor(() => {
+    expect(api.get).toHaveBeenCalledWith(
+      "/sard/teacher/student-stage-profile/BDR-107",
+      { params: { ageTrack: "over10" } },
+    );
+  });
+  expect(await screen.findByText("ناشئة - جزء عمّ كامل")).toBeInTheDocument();
+});

@@ -20,6 +20,7 @@ const {
   deleteQuestion,
   getTeacherStudentStageProfile,
   submitStageEvaluation,
+  overrideStudentResult,
   getPublicFinalLeaderboard,
 } = require("../controllers/sardCompetition.controller");
 const {
@@ -27,6 +28,7 @@ const {
   questionSchema,
   questionUpdateSchema,
   stageEvaluationSchema,
+  adminResultOverrideSchema,
 } = require("../validation/schemas/sardCompetition.schema");
 const Joi = require("joi");
 const {
@@ -126,6 +128,13 @@ router.post(
   roleMiddleware("Teacher", "SuperAdmin", "Admin"),
   validateBody(stageEvaluationSchema),
   submitStageEvaluation,
+);
+router.put(
+  "/admin/override-result",
+  authMiddleware,
+  roleMiddleware("SuperAdmin"),
+  validateBody(adminResultOverrideSchema),
+  overrideStudentResult,
 );
 router.get("/final-leaderboard", getPublicFinalLeaderboard);
 

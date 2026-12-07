@@ -94,6 +94,8 @@ const UserSchema = new Schema({
     enum: ["male", "female", ""],
     default: "",
   },
+  age: { type: Number, min: 0, max: 120 },
+  birthDate: { type: Date, default: null },
   bookedSessionId: {
     type: Schema.Types.ObjectId,
     ref: "SardSession",

@@ -13,72 +13,6 @@ const parseLocalizedFloat = (value) => {
     .replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 1776);
 };
 
-const refreshStageQuestions = async () => {
-  if (!stageProfile?.student?.competitionCode) return;
-  setSardError("");
-  try {
-    const { data } = await api.get(
-      `/sard/teacher/student-stage-profile/${encodeURIComponent(
-        stageProfile.student.competitionCode,
-      )}`,
-    );
-    setStageProfile(data);
-    setMeaningResults(Array(data.config.stage2MeaningsCount).fill(null));
-    setMutashabihatResults(
-      Array(data.config.stage2MutashabihatCount).fill(null),
-    );
-    setTafsirResults(Array(data.config.stage3QuestionsCount).fill(null));
-  } catch (error) {
-    setSardError(
-      getApiErrorMessage(error, "تعذر تغيير الأسئلة العشوائية."),
-    );
-  }
-};
-
-const submitStageEvaluation = async () => {
-  if (!stageProfile || ![2, 3].includes(stageProfile.eligibleNextStage)) {
-    return;
-  }
-  setSardError("");
-  setSardMessage("");
-  setSardSaving(true);
-  const stage = stageProfile.eligibleNextStage;
-  try {
-    const payload = {
-      studentId: stageProfile.student._id,
-      stage,
-      teacherNote: stageTeacherNote,
-      ...(stage === 2
-        ? { meaningResults, mutashabihatResults }
-        : { tafsirResults }),
-    };
-    await api.post("/sard/teacher/stage-evaluation", payload);
-    const { data } = await api.get(
-      `/sard/teacher/student-stage-profile/${encodeURIComponent(
-        stageProfile.student.competitionCode,
-      )}`,
-    );
-    setStageProfile(data);
-    setMeaningResults(Array(data.config.stage2MeaningsCount).fill(null));
-    setMutashabihatResults(
-      Array(data.config.stage2MutashabihatCount).fill(null),
-    );
-    setTafsirResults(Array(data.config.stage3QuestionsCount).fill(null));
-    setStageTeacherNote("");
-    setSardMessage(
-      stage === 2
-        ? "تم اعتماد نتيجة المرحلة الثانية."
-        : "تم اعتماد نتيجة المرحلة الثالثة.",
-    );
-  } catch (error) {
-    setSardError(
-      getApiErrorMessage(error, "تعذر اعتماد نتيجة المرحلة."),
-    );
-  } finally {
-    setSardSaving(false);
-  }
-};
-
 const attendanceOptions = ["حاضر", "غائب بعذر", "غائب بدون عذر"];
 const gradeOptions = ["10", "9", "8", "7", "6", "5", "4", "3", "2", "1"];
 
@@ -210,6 +144,7 @@ export default function TeacherDashboard() {
   const [meaningResults, setMeaningResults] = useState([]);
   const [mutashabihatResults, setMutashabihatResults] = useState([]);
   const [tafsirResults, setTafsirResults] = useState([]);
+  const [redrawingQuestion, setRedrawingQuestion] = useState("");
   const [stageTeacherNote, setStageTeacherNote] = useState("");
   const [sardLoading, setSardLoading] = useState(false);
   const [sardSaving, setSardSaving] = useState(false);
@@ -227,6 +162,119 @@ export default function TeacherDashboard() {
   const [lastActionType, setLastActionType] = useState("alert");
   const [selectedSurah, setSelectedSurah] = useState("");
   const [sardNotes, setSardNotes] = useState("");
+
+  const getStageProfile = async (params = {}) => {
+    const { data } = await api.get(
+      `/sard/teacher/student-stage-profile/${encodeURIComponent(
+        stageProfile?.student?.competitionCode || sardCode.trim().toUpperCase(),
+      )}`,
+      { params },
+    );
+    return data;
+  };
+
+  const refreshStageQuestions = async (ageTrack = stageProfile?.ageTrack) => {
+    if (!stageProfile?.student?.competitionCode) return;
+    setSardError("");
+    try {
+      const data = await getStageProfile(ageTrack ? { ageTrack } : {});
+      setStageProfile(data);
+      setMeaningResults(Array(data.config.stage2MeaningsCount).fill(null));
+      setMutashabihatResults(
+        Array(data.config.stage2MutashabihatCount).fill(null),
+      );
+      setTafsirResults(Array(data.config.stage3QuestionsCount).fill(null));
+    } catch (error) {
+      setSardError(getApiErrorMessage(error, "تعذر تغيير الأسئلة العشوائية."));
+    }
+  };
+
+  const redrawStageQuestion = async (category, index) => {
+    const questions = stageProfile?.randomQuestions?.[category] || [];
+    const currentQuestion = questions[index];
+    if (!currentQuestion) return;
+    setRedrawingQuestion(`${category}-${index}`);
+    setSardError("");
+    try {
+      const data = await getStageProfile({
+        ageTrack: stageProfile.ageTrack,
+        redrawCategory: category,
+        excludeIds: questions
+          .filter((_, questionIndex) => questionIndex !== index)
+          .map((question) => question._id)
+          .join(","),
+      });
+      const replacement = data.randomQuestions?.[category]?.[0];
+      if (!replacement) {
+        setSardError("لا يوجد سؤال بديل متاح في هذا التصنيف.");
+        return;
+      }
+      setStageProfile((current) => ({
+        ...current,
+        randomQuestions: {
+          ...current.randomQuestions,
+          [category]: current.randomQuestions[category].map((question, itemIndex) =>
+            itemIndex === index ? replacement : question,
+          ),
+        },
+      }));
+      if (category === "meaning") {
+        setMeaningResults((current) =>
+          current.map((result, itemIndex) => (itemIndex === index ? null : result)),
+        );
+      } else if (category === "mutashabih") {
+        setMutashabihatResults((current) =>
+          current.map((result, itemIndex) => (itemIndex === index ? null : result)),
+        );
+      } else {
+        setTafsirResults((current) =>
+          current.map((result, itemIndex) => (itemIndex === index ? null : result)),
+        );
+      }
+    } catch (error) {
+      setSardError(getApiErrorMessage(error, "تعذر تغيير السؤال."));
+    } finally {
+      setRedrawingQuestion("");
+    }
+  };
+
+  const submitStageEvaluation = async () => {
+    if (!stageProfile || ![2, 3].includes(stageProfile.eligibleNextStage)) {
+      return;
+    }
+    setSardError("");
+    setSardMessage("");
+    setSardSaving(true);
+    const stage = stageProfile.eligibleNextStage;
+    try {
+      const payload = {
+        studentId: stageProfile.student._id,
+        stage,
+        teacherNote: stageTeacherNote,
+        ...(stage === 2
+          ? { meaningResults, mutashabihatResults }
+          : { tafsirResults }),
+      };
+      await api.post("/sard/teacher/stage-evaluation", payload);
+      const data = await getStageProfile({ ageTrack: stageProfile.ageTrack });
+      setStageProfile(data);
+      setMeaningResults(Array(data.config.stage2MeaningsCount).fill(null));
+      setMutashabihatResults(
+        Array(data.config.stage2MutashabihatCount).fill(null),
+      );
+      setTafsirResults(Array(data.config.stage3QuestionsCount).fill(null));
+      setStageTeacherNote("");
+      setSardMessage(
+        stage === 2
+          ? "تم اعتماد نتيجة المرحلة الثانية."
+          : "تم اعتماد نتيجة المرحلة الثالثة.",
+      );
+    } catch (error) {
+      setSardError(getApiErrorMessage(error, "تعذر اعتماد نتيجة المرحلة."));
+    } finally {
+      setSardSaving(false);
+    }
+  };
 
   const isAttendanceLocked = ["غائب بعذر", "غائب بدون عذر"].includes(
     evaluation.attendanceStatus,
@@ -789,8 +837,16 @@ export default function TeacherDashboard() {
     (stageProfile?.config?.stage2MutashabihatCount || 0) *
       (stageProfile?.config?.stage2PointsPerMutashabih || 0);
   const stage2LiveScore =
-    meaningResults.filter(Boolean).length *
-      (stageProfile?.config?.stage2PointsPerMeaning || 0) +
+    meaningResults.reduce(
+      (total, result) =>
+        total +
+        (result === "full"
+          ? stageProfile?.config?.stage2PointsPerMeaning || 0
+          : result === "half"
+            ? (stageProfile?.config?.stage2PointsPerMeaning || 0) / 2
+            : 0),
+      0,
+    ) +
     mutashabihatResults.reduce(
       (total, result) =>
         total +
@@ -814,6 +870,8 @@ export default function TeacherDashboard() {
           : 0),
     0,
   );
+  const stage2PassScore = stageProfile?.config?.stage2PassScore || 0;
+  const stage3PassScore = stageProfile?.config?.stage3PassScore || 0;
   const hasSardCode = /^BDR-\d+$/i.test(sardCode.trim());
   const showStage1Form =
     !hasSardCode ||
@@ -1182,6 +1240,30 @@ export default function TeacherDashboard() {
 
             {stageProfile?.eligibleNextStage === 2 && (
               <section className="space-y-5 rounded-3xl border border-emerald-200 bg-white p-5 shadow-sm sm:p-7">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-4">
+                  <div>
+                    <p className="text-sm font-extrabold text-emerald-950">
+                      {stageProfile.isUnder10
+                        ? "براعم - النبأ والنازعات"
+                        : "ناشئة - جزء عمّ كامل"}
+                    </p>
+                    <p className="mt-1 text-xs text-emerald-800">
+                      {stageProfile.syllabusLabel}
+                      {stageProfile.age !== null && ` — العمر: ${stageProfile.age}`}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      refreshStageQuestions(
+                        stageProfile.isUnder10 ? "over10" : "under10",
+                      )
+                    }
+                    className="min-h-10 rounded-xl border border-emerald-800 bg-white px-3 py-2 text-sm font-bold text-emerald-900"
+                  >
+                    التبديل إلى {stageProfile.isUnder10 ? "10+" : "أقل من 10"}
+                  </button>
+                </div>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="text-2xl font-black text-slate-900">
@@ -1193,7 +1275,7 @@ export default function TeacherDashboard() {
                   </div>
                   <button
                     type="button"
-                    onClick={refreshStageQuestions}
+                    onClick={() => refreshStageQuestions()}
                     className="min-h-11 rounded-xl border border-emerald-700 px-4 py-2 font-bold text-emerald-900"
                   >
                     تغيير الأسئلة العشوائية
@@ -1212,22 +1294,23 @@ export default function TeacherDashboard() {
                       <h3 className="text-lg font-extrabold">معاني الكلمات</h3>
                       {stage2Questions.meaning.map((question, index) => (
                         <article key={question._id} className="rounded-2xl border border-slate-200 p-4">
-                          <p className="text-lg font-bold">{index + 1}. {question.questionText}</p>
+                          <p className="text-lg font-bold">{index + 1}. {question.surah || question.surahName ? `${question.surah || question.surahName} — ` : ""}{question.questionText}</p>
+                          <p className="mt-3 rounded-xl bg-emerald-50 p-3 font-extrabold text-emerald-900">
+                            الإجابة النموذجية: {question.correctAnswer}
+                          </p>
                           {question.options?.length > 0 && (
                             <p className="mt-2 text-sm text-slate-600">
                               الخيارات: {question.options.join(" — ")}
                             </p>
                           )}
-                          <p className="mt-3 rounded-xl bg-emerald-50 p-3 font-extrabold text-emerald-900">
-                            الإجابة النموذجية: {question.correctAnswer}
-                          </p>
-                          <div className="mt-3 grid grid-cols-2 gap-3">
+                          <div className="mt-3 grid gap-2 sm:grid-cols-3">
                             {[
-                              [true, "✓ صح"],
-                              [false, "✗ خطأ"],
+                              ["full", "✓ صحيح (Full Score)", "emerald"],
+                              ["half", "½ نصف (Half Score)", "amber"],
+                              ["zero", "✗ خطأ (Zero)", "rose"],
                             ].map(([value, label]) => (
                               <button
-                                key={String(value)}
+                                key={value}
                                 type="button"
                                 aria-pressed={meaningResults[index] === value}
                                 onClick={() =>
@@ -1239,9 +1322,11 @@ export default function TeacherDashboard() {
                                 }
                                 className={`min-h-14 rounded-xl text-lg font-black ${
                                   meaningResults[index] === value
-                                    ? value
+                                    ? value === "full"
                                       ? "bg-emerald-700 text-white"
-                                      : "bg-rose-700 text-white"
+                                      : value === "half"
+                                        ? "bg-amber-500 text-white"
+                                        : "bg-rose-700 text-white"
                                     : "border border-slate-300 bg-white"
                                 }`}
                               >
@@ -1249,6 +1334,14 @@ export default function TeacherDashboard() {
                               </button>
                             ))}
                           </div>
+                          <button
+                            type="button"
+                            disabled={Boolean(redrawingQuestion)}
+                            onClick={() => redrawStageQuestion("meaning", index)}
+                            className="mt-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold disabled:opacity-50"
+                          >
+                            {redrawingQuestion === `meaning-${index}` ? "جارٍ التغيير..." : "إعادة سحب هذا السؤال"}
+                          </button>
                         </article>
                       ))}
                     </div>
@@ -1262,9 +1355,9 @@ export default function TeacherDashboard() {
                           </p>
                           <div className="mt-3 grid gap-2 sm:grid-cols-3">
                             {[
-                              ["full", "إتقان تام (الدرجة الكاملة)"],
-                              ["half", "تردد / نصف الدرجة"],
-                              ["zero", "خطأ (0)"],
+                              ["full", "✓ صحيح (Full Score)", "emerald"],
+                              ["half", "½ نصف (Half Score)", "amber"],
+                              ["zero", "✗ خطأ (Zero)", "rose"],
                             ].map(([value, label]) => (
                               <button
                                 key={value}
@@ -1279,7 +1372,11 @@ export default function TeacherDashboard() {
                                 }
                                 className={`min-h-14 rounded-xl px-2 text-sm font-extrabold ${
                                   mutashabihatResults[index] === value
-                                    ? "bg-emerald-700 text-white"
+                                    ? value === "full"
+                                      ? "bg-emerald-700 text-white"
+                                      : value === "half"
+                                        ? "bg-amber-500 text-white"
+                                        : "bg-rose-700 text-white"
                                     : "border border-slate-300 bg-white"
                                 }`}
                               >
@@ -1287,11 +1384,31 @@ export default function TeacherDashboard() {
                               </button>
                             ))}
                           </div>
+                          <button
+                            type="button"
+                            disabled={Boolean(redrawingQuestion)}
+                            onClick={() => redrawStageQuestion("mutashabih", index)}
+                            className="mt-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold disabled:opacity-50"
+                          >
+                            {redrawingQuestion === `mutashabih-${index}` ? "جارٍ التغيير..." : "إعادة سحب هذا السؤال"}
+                          </button>
                         </article>
                       ))}
                     </div>
                     <p className="rounded-2xl bg-slate-900 p-4 text-center text-2xl font-black text-white" aria-live="polite">
-                      الدرجة الحية: {stage2LiveScore} / {stage2MaxScore}
+                      الدرجة المحسوبة تلقائياً: {stage2LiveScore} / {stage2MaxScore}
+                    </p>
+                    <p
+                      role="status"
+                      className={`rounded-xl p-3 text-center font-extrabold ${
+                        stage2LiveScore >= stage2PassScore
+                          ? "bg-emerald-50 text-emerald-900"
+                          : "bg-rose-50 text-rose-900"
+                      }`}
+                    >
+                      {stage2LiveScore >= stage2PassScore
+                        ? `مؤهل مبدئياً — حد النجاح ${stage2PassScore}`
+                        : `غير مؤهل حالياً — حد النجاح ${stage2PassScore}`}
                     </p>
                     <label className="block space-y-2 text-sm font-bold">
                       ملاحظة المعلم (اختياري)
@@ -1325,13 +1442,37 @@ export default function TeacherDashboard() {
 
             {stageProfile?.eligibleNextStage === 3 && (
               <section className="space-y-5 rounded-3xl border border-sky-200 bg-white p-5 shadow-sm sm:p-7">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-sky-300 bg-sky-50 p-4">
+                  <div>
+                    <p className="text-sm font-extrabold text-sky-950">
+                      {stageProfile.isUnder10
+                        ? "براعم - النبأ والنازعات"
+                        : "ناشئة - جزء عمّ كامل"}
+                    </p>
+                    <p className="mt-1 text-xs text-sky-800">
+                      {stageProfile.syllabusLabel}
+                      {stageProfile.age !== null && ` — العمر: ${stageProfile.age}`}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      refreshStageQuestions(
+                        stageProfile.isUnder10 ? "over10" : "under10",
+                      )
+                    }
+                    className="min-h-10 rounded-xl border border-sky-800 bg-white px-3 py-2 text-sm font-bold text-sky-900"
+                  >
+                    التبديل إلى {stageProfile.isUnder10 ? "10+" : "أقل من 10"}
+                  </button>
+                </div>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 className="text-2xl font-black text-slate-900">
                     المرحلة الثالثة: التفسير ومعاني الآيات
                   </h2>
                   <button
                     type="button"
-                    onClick={refreshStageQuestions}
+                    onClick={() => refreshStageQuestions()}
                     className="min-h-11 rounded-xl border border-sky-700 px-4 py-2 font-bold text-sky-900"
                   >
                     تغيير الأسئلة العشوائية
@@ -1369,7 +1510,11 @@ export default function TeacherDashboard() {
                               }
                               className={`min-h-14 rounded-xl text-base font-extrabold ${
                                 tafsirResults[index] === value
-                                  ? "bg-sky-700 text-white"
+                                  ? value === "full"
+                                    ? "bg-emerald-700 text-white"
+                                    : value === "half"
+                                      ? "bg-amber-500 text-white"
+                                      : "bg-rose-700 text-white"
                                   : "border border-slate-300 bg-white"
                               }`}
                             >
@@ -1377,11 +1522,31 @@ export default function TeacherDashboard() {
                             </button>
                           ))}
                         </div>
+                        <button
+                          type="button"
+                          disabled={Boolean(redrawingQuestion)}
+                          onClick={() => redrawStageQuestion("tafsir", index)}
+                          className="mt-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold disabled:opacity-50"
+                        >
+                          {redrawingQuestion === `tafsir-${index}` ? "جارٍ التغيير..." : "إعادة سحب هذا السؤال"}
+                        </button>
                       </article>
                     ))}
-                    <p className="rounded-2xl bg-slate-900 p-4 text-center text-2xl font-black text-white" aria-live="polite">
-                      الدرجة الحية: {stage3LiveScore} / {stage3MaxScore}
+                      <p className="rounded-2xl bg-slate-900 p-4 text-center text-2xl font-black text-white" aria-live="polite">
+                        الدرجة المحسوبة تلقائياً: {stage3LiveScore} / {stage3MaxScore}
                     </p>
+                      <p
+                        role="status"
+                        className={`rounded-xl p-3 text-center font-extrabold ${
+                          stage3LiveScore >= stage3PassScore
+                            ? "bg-emerald-50 text-emerald-900"
+                            : "bg-rose-50 text-rose-900"
+                        }`}
+                      >
+                        {stage3LiveScore >= stage3PassScore
+                          ? `مؤهل مبدئياً — حد النجاح ${stage3PassScore}`
+                          : `غير مؤهل حالياً — حد النجاح ${stage3PassScore}`}
+                      </p>
                     <label className="block space-y-2 text-sm font-bold">
                       ملاحظة المعلم (اختياري)
                       <textarea

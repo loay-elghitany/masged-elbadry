@@ -6,6 +6,7 @@ import Navbar from "../components/Navbar";
 import AnnouncementsBanner from "../components/AnnouncementsBanner";
 import SardAdminStagesPanel from "../components/SardAdminStagesPanel";
 import SardFinalLeaderboardPanel from "../components/SardFinalLeaderboardPanel";
+import SardResultManagementModal from "../components/SardResultManagementModal";
 
 export default function SuperAdminDashboard() {
   const navigate = useNavigate();
@@ -69,6 +70,7 @@ export default function SuperAdminDashboard() {
   const [sardWalkInLoading, setSardWalkInLoading] = useState(false);
   const [sardSection, setSardSection] = useState("schedule");
   const [sardLeaderboardView, setSardLeaderboardView] = useState("stage1");
+  const [editingSardResult, setEditingSardResult] = useState(null);
   const [sardSessions, setSardSessions] = useState([]);
   const [selectedSardSessionId, setSelectedSardSessionId] = useState("");
   const [sardAttendees, setSardAttendees] = useState([]);
@@ -3883,7 +3885,7 @@ export default function SuperAdminDashboard() {
                     <table className="w-full min-w-[900px] text-right text-sm">
                       <thead className="bg-slate-50 text-slate-600">
                         <tr>
-                          {["الكود", "اسم الطالب", "هاتف ولي الأمر", "الموهبة", "آخر نتيجة"].map((heading) => (
+                          {["الكود", "اسم الطالب", "هاتف ولي الأمر", "الموهبة", "آخر نتيجة", "إدارة النتيجة"].map((heading) => (
                             <th key={heading} className="px-4 py-3 font-bold">{heading}</th>
                           ))}
                         </tr>
@@ -3900,10 +3902,19 @@ export default function SuperAdminDashboard() {
                                 ? `${student.latestEvaluation.finalScore} / ${student.latestEvaluation.maxScore}`
                                 : "لم يُقيّم بعد"}
                             </td>
+                            <td className="px-4 py-3">
+                              <button
+                                type="button"
+                                onClick={() => setEditingSardResult(student)}
+                                className="rounded-lg bg-amber-100 px-3 py-2 text-xs font-extrabold text-amber-950"
+                              >
+                                إدارة النتيجة والتأهيل
+                              </button>
+                            </td>
                           </tr>
                         ))}
                         {!filteredSardStudents.length && (
-                          <tr><td colSpan="5" className="px-4 py-8 text-center text-slate-500">لا يوجد متسابقون مطابقون للبحث.</td></tr>
+                          <tr><td colSpan="6" className="px-4 py-8 text-center text-slate-500">لا يوجد متسابقون مطابقون للبحث.</td></tr>
                         )}
                       </tbody>
                     </table>
@@ -3914,7 +3925,21 @@ export default function SuperAdminDashboard() {
                       sardSection === "leaderboard" &&
                       sardLeaderboardView === "final"
                     }
+                    onResultsChanged={async () => {
+                      const { data } = await api.get("/admin/sard/leaderboard");
+                      setSardStudents(data.students || []);
+                    }}
                   />
+                  {editingSardResult && (
+                    <SardResultManagementModal
+                      student={editingSardResult}
+                      onClose={() => setEditingSardResult(null)}
+                      onSaved={async () => {
+                        const { data } = await api.get("/admin/sard/leaderboard");
+                        setSardStudents(data.students || []);
+                      }}
+                    />
+                  )}
                 </section>
 
                 {editingSardSession && (

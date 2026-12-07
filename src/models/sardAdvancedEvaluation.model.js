@@ -35,6 +35,15 @@ const SardAdvancedEvaluationSchema = new Schema(
     maxScore: { type: Number, required: true, min: 0 },
     passed: { type: Boolean, default: false },
     teacherNote: { type: String, default: "", trim: true, maxlength: 2000 },
+    adminOverrides: [
+      {
+        previousScore: { type: Number, required: true, min: 0 },
+        newScore: { type: Number, required: true, min: 0 },
+        reason: { type: String, trim: true, default: "" },
+        changedBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
+        changedAt: { type: Date, default: Date.now },
+      },
+    ],
   },
   { timestamps: true },
 );

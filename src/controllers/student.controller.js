@@ -9,7 +9,7 @@ const SardEvaluation = require("../models/sardEvaluation.model");
 const {
   getCompetitionConfig,
   getStudentStageState,
-  getStudyMaterials,
+  getPublicCompetitionConfig,
 } = require("../utils/sardCompetition");
 const { fetchVerses } = require("../services/quran.service");
 
@@ -53,10 +53,7 @@ const getStudentDashboard = async (req, res) => {
     const studentData = {
       ...student.toObject(),
       ...stageState,
-      competitionConfig: {
-        ...competitionConfig.toObject(),
-        studyMaterials: getStudyMaterials(competitionConfig),
-      },
+      competitionConfig: getPublicCompetitionConfig(competitionConfig),
     };
 
     const badgePoints = student.points || 0;

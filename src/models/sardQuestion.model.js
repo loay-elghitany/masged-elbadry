@@ -13,6 +13,12 @@ const SardQuestionSchema = new mongoose.Schema(
       required: true,
     },
     surahName: { type: String, default: "", trim: true },
+    surah: { type: String, default: "", trim: true },
+    ageGroup: {
+      type: String,
+      enum: ["all", "under10", "over10"],
+      default: "all",
+    },
     questionText: { type: String, required: true, trim: true },
     options: [{ type: String, trim: true }],
     correctAnswer: { type: String, required: true, trim: true },
@@ -30,6 +36,6 @@ SardQuestionSchema.pre("validate", function () {
   }
 });
 
-SardQuestionSchema.index({ stage: 1, category: 1, isActive: 1 });
+SardQuestionSchema.index({ stage: 1, category: 1, isActive: 1, ageGroup: 1 });
 
 module.exports = mongoose.model("SardQuestion", SardQuestionSchema);
