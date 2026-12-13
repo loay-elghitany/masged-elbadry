@@ -90,6 +90,7 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.clearAllMocks();
+  jest.restoreAllMocks();
 });
 
 test("renders the SuperAdmin dashboard user management sections", async () => {
@@ -466,6 +467,142 @@ test("shows an incomplete Sard encouragement grade and allows managing its resul
     "max",
     "100",
   );
+});
+
+test("opens an RTL report with only score-qualified or active Stage 2 exceptions", async () => {
+  const students = [
+    {
+      _id: "passed",
+      firstName: "Amina",
+      lastName: "Khalid",
+      competitionCode: "BDR-201",
+      latestEvaluation: {
+        completionStatus: "completed",
+        finalScore: 90,
+        maxScore: 100,
+        adminOverrides: [{ reason: "مراجعة التقييم" }],
+      },
+    },
+    {
+      _id: "manual",
+      firstName: "Yusuf",
+      lastName: "Ahmed",
+      competitionCode: "BDR-202",
+      latestEvaluation: {
+        completionStatus: "completed",
+        finalScore: 40,
+        maxScore: 100,
+      },
+    },
+    {
+      _id: "not-qualified",
+      firstName: "Sara",
+      lastName: "Ali",
+      competitionCode: "BDR-203",
+      latestEvaluation: {
+        completionStatus: "completed",
+        finalScore: 50,
+        maxScore: 100,
+      },
+    },
+    {
+      _id: "incomplete",
+      firstName: "Omar",
+      lastName: "Khaled",
+      competitionCode: "BDR-204",
+      latestEvaluation: {
+        completionStatus: "incomplete",
+        finalScore: 100,
+        maxScore: 100,
+      },
+    },
+    {
+      _id: "at-threshold",
+      firstName: "Mona",
+      lastName: "Ali",
+      competitionCode: "BDR-205",
+      latestEvaluation: {
+        completionStatus: "completed",
+        finalScore: 500,
+        maxScore: 560,
+      },
+    },
+  ];
+  const popup = {
+    document: {
+      open: jest.fn(),
+      write: jest.fn(),
+      close: jest.fn(),
+    },
+    focus: jest.fn(),
+    print: jest.fn(),
+  };
+  jest.spyOn(window, "open").mockReturnValue(popup);
+  api.get.mockImplementation((url) => {
+    if (url === "/admin/sard/settings") {
+      return Promise.resolve({
+        data: {
+          settings: { maxScore: 560 },
+          qualificationSettings: {
+            stage1PassScore: 500,
+            stage1MaxScore: 560,
+            manualQualifications: [
+              {
+                studentId: "manual",
+                qualifiedStage: 2,
+                active: true,
+                reason: "ظرف صحي",
+              },
+              {
+                studentId: "not-qualified",
+                qualifiedStage: 2,
+                active: false,
+                reason: "تأهيل ملغى",
+              },
+            ],
+          },
+        },
+      });
+    }
+    if (url === "/admin/sard/leaderboard") {
+      return Promise.resolve({ data: { students } });
+    }
+    if (url === "/sard/sessions") {
+      return Promise.resolve({ data: { sessions: [] } });
+    }
+    return Promise.resolve({ data: {} });
+  });
+
+  render(
+    <MemoryRouter>
+      <SuperAdminDashboard />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "مسابقة السرد (جزء عمّ)" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "لوحة الترتيب والنتائج" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "طباعة / تصدير المتأهلين للمرحلة التالية",
+    }),
+  );
+
+  const report = popup.document.write.mock.calls[0][0];
+  expect(report).toContain('dir="rtl"');
+  expect(report).toContain("متأهل بالدرجة");
+  expect(report).toContain("تأهيل استثنائي");
+  expect(report).toContain("BDR-201");
+  expect(report).toContain("BDR-202");
+  expect(report).toContain("BDR-205");
+  expect(report).toContain("مراجعة التقييم");
+  expect(report).toContain("ظرف صحي");
+  expect(report).not.toContain("BDR-203");
+  expect(report).not.toContain("BDR-204");
+  expect(report).not.toContain("تأهيل ملغى");
+  expect(report).toContain("الكود");
+  expect(report).toContain("سبب الاستثناء/التعديل");
+  expect(popup.print).toHaveBeenCalled();
 });
 
 test("shows the Sard registration conflict message to reception", async () => {

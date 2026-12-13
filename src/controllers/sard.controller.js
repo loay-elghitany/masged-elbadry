@@ -325,6 +325,22 @@ const getSardSettings = async (req, res, next) => {
     ]);
     res.json({
       settings: { ...settings, maxScore: config.stage1MaxScore },
+      ...(req.user?.role === "SuperAdmin"
+        ? {
+            qualificationSettings: {
+              stage1PassScore: config.stage1PassScore,
+              stage1MaxScore: config.stage1MaxScore,
+              manualQualifications: config.manualQualifications.map(
+                ({ studentId, qualifiedStage, reason, active }) => ({
+                  studentId,
+                  qualifiedStage,
+                  reason,
+                  active,
+                }),
+              ),
+            },
+          }
+        : {}),
     });
   } catch (error) {
     next(error);

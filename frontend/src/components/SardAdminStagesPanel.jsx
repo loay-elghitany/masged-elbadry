@@ -32,7 +32,11 @@ const categoryLabels = {
   tafsir: "التفسير",
 };
 
-export default function SardAdminStagesPanel({ active, refreshKey }) {
+export default function SardAdminStagesPanel({
+  active,
+  refreshKey,
+  onConfigSaved,
+}) {
   const [config, setConfig] = useState(initialConfig);
   const [configStatus, setConfigStatus] = useState("");
   const [questionStage, setQuestionStage] = useState(2);
@@ -112,6 +116,7 @@ export default function SardAdminStagesPanel({ active, refreshKey }) {
       const { data } = await api.put("/sard/config", config);
       setConfig((current) => ({ ...current, ...data.config }));
       setConfigStatus("تم حفظ إعدادات المراحل والتكريم.");
+      onConfigSaved?.();
     } catch (error) {
       setConfigStatus(
         getApiErrorMessage(error, "تعذر حفظ إعدادات المراحل."),

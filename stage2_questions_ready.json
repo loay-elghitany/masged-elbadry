@@ -1,0 +1,1378 @@
+[
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى قوله تعالى: {عَمَّ يَتَسَاءَلُونَ}؟",
+    "correctAnswer": "عن أي شيء يسأل المشركون بعضهم بعضاً؟"
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {النَّبَإِ الْعَظِيمِ} في سورة النبأ؟",
+    "correctAnswer": "الخبر الجليل الشأن وهو القرآن أو البعث بعد الموت."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {مِهَادًا} في قوله تعالى: {أَلَمْ نَجْعَلِ الْأَرْضَ مِهَادًا}؟",
+    "correctAnswer": "فراشاً ممهداً وبساطاً للاستقرار عليها."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {وَالْجِبَالَ أَوْتَادًا}؟",
+    "correctAnswer": "أرسيناها في الأرض كالأوتاد كي لا تضطرب الأرض بأهلها."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {نَوْمَكُمْ سُبَاتًا}؟",
+    "correctAnswer": "راحة لأبدانكم بانقطاع الحركة والأعمال."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {اللَّيْلَ لِبَاسًا}؟",
+    "correctAnswer": "ساتراً لكم بظلامه كاللباس الذي يستر البدن."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {النَّهَارَ مَعَاشًا}؟",
+    "correctAnswer": "وقتاً للسعي في طلب الرزق وأسباب المعاش."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {سَبْعًا شِدَادًا}؟",
+    "correctAnswer": "سبع سماوات محكمات قويات البناء لا فطور فيها."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {سِرَاجًا وَهَّاجًا}؟",
+    "correctAnswer": "الشمس المضيئة المتلألئة ذات النور والحرارة."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {الْمُعْصِرَاتِ}؟",
+    "correctAnswer": "السحب المملوءة بالماء التي حان لها أن تمطر."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {مَاءً ثَجَّاجًا}؟",
+    "correctAnswer": "مطراً منصباً بكثرة وتتابع."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {وَجَنَّاتٍ أَلْفَافًا}؟",
+    "correctAnswer": "بساتين ملتفة الأشجار متشابكة الأغصان لكثرتها."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {يَوْمَ الْفَصْلِ}؟",
+    "correctAnswer": "يوم القيامة الذي يفصل الله فيه بين الخلائق بالعدل."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {مِيقَاتًا} في قوله: {إِنَّ يَوْمَ الْفَصْلِ كَانَ مِيقَاتًا}؟",
+    "correctAnswer": "وقتاً محدداً وموعداً لجزاء الأولين والآخرين."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {أَفْوَاجًا} في سورة النبأ؟",
+    "correctAnswer": "جماعات مختلفة من كل أمة إلى موقف الحساب."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {فَكَانَتْ سَرَابًا}؟",
+    "correctAnswer": "هباء متطايراً يُظن أنه شيء وليس بشيء كالسراب."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {كَانَتْ مِرْصَادًا}؟",
+    "correctAnswer": "موضع ترصد وانتظار للكافرين ليعذبوا فيها."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {لِّلطَّاغِينَ مَآبًا}؟",
+    "correctAnswer": "مرجعاً ومأوى للمتجاوزين الحد في الكفر والمعاصي."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {لَّابِثِينَ فِيهَا أَحْقَابًا}؟",
+    "correctAnswer": "ماكثين في النار دهوراً متتابعة لا تنقطع."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {حَمِيمًا وَغَسَّاقًا}؟",
+    "correctAnswer": "الحميم: ماء بلغ غاية الحرارة، والغساق: صديد يسيل من جلود أهل النار."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {جَزَاءً وِفَاقًا}؟",
+    "correctAnswer": "جزاء موافقاً ومناسباً لأعمالهم السيئة في الدنيا."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {لِلْمُتَّقِينَ مَفَازًا}؟",
+    "correctAnswer": "فوزاً عظيماً وموضع نجاة وسعادة في الجنة."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {وَكَوَاعِبَ أَتْرَابًا}؟",
+    "correctAnswer": "حور عين متساويات في السن والشباب."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {وَكَأْسًا دِهَاقًا}؟",
+    "correctAnswer": "كأساً مملوءة صافية من شراب الجنة."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {لَغْوًا وَلَا كِذَّابًا}؟",
+    "correctAnswer": "كلاماً باطلاً لا فائدة فيه ولا يكذب بعضهم بعضاً."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {عَطَاءً حِسَابًا}؟",
+    "correctAnswer": "إحساناً كافياً وافياً بقدر أعمالهم وزيادة."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {وَالنَّازِعَاتِ غَرْقًا}؟",
+    "correctAnswer": "الملائكة التي تنزع أرواح الكفار نزعاً شديداً."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {وَالنَّاشِطَاتِ نَشْطًا}؟",
+    "correctAnswer": "الملائكة التي تسل أرواح المؤمنين برفق وسهولة."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {وَالسَّابِحَاتِ سَبْحًا}؟",
+    "correctAnswer": "الملائكة التي تسرع في النزول بأمر الله كالسابح في الماء."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {فَالسَّابِقَاتِ سَبْقًا}؟",
+    "correctAnswer": "الملائكة التي تسبق بأرواح المؤمنين إلى الجنة."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {فَالْمُدَبِّرَاتِ أَمْرًا}؟",
+    "correctAnswer": "الملائكة التي تنفذ أوامر الله في شؤون الكون."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {تَرْجُفُ الرَّاجِفَةُ}؟",
+    "correctAnswer": "تضطرب الأرض والجبال بالنفخة الأولى في الصور."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {تَتْبَعُهَا الرَّادِفَةُ}؟",
+    "correctAnswer": "تليها النفخة الثانية التي يُبعث بها الناس من القبور."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {قُلُوبٌ يَوْمَئِذٍ وَاجِفَةٌ}؟",
+    "correctAnswer": "خائفة مضطربة شديدة الخفقان من هول القيامة."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {لَمَرْدُودُونَ فِي الْحَافِرَةِ}؟",
+    "correctAnswer": "أنرد أحياء إلى حالتنا الأولى في الدنيا بعد الموت؟"
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {عِظَامًا نَّخِرَةً}؟",
+    "correctAnswer": "عظاماً بالية متفتتة جوفاء."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {كَرَّةً خَاسِرَةٌ}؟",
+    "correctAnswer": "رجعة خائبة مهلكة لنا إن صح البعث."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {زَجْرَةٌ وَاحِدَةٌ}؟",
+    "correctAnswer": "صيحة واحدة وهي النفخة الثانية للبعث."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {فَإِذَا هُم بِالسَّاهِرَةِ}؟",
+    "correctAnswer": "على وجه الأرض أحياءً بعد أن كانوا في باطنها."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {بِالْوَادِ الْمُقَدَّسِ طُوًى}؟",
+    "correctAnswer": "الوادي المبارك المطهر واسمه «طوى» عند جبل الطور بسيناء."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {الْآيَةَ الْكُبْرَى} في قصة موسى؟",
+    "correctAnswer": "المعجزة العظيمة وهي انقلاب العصا ثعباناً واليد البيضاء."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {نَكَالَ الْآخِرَةِ وَالْأُولَى}؟",
+    "correctAnswer": "عقوبة كلمته الأخيرة (أنا ربكم الأعلى) والأولى (ما علمت لكم من إله غيري)."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {رَفَعَ سَمْكَهَا فَسَوَّاهَا}؟",
+    "correctAnswer": "أعلى سقفها في الفضاء وأحكم بناءها بلا عيب."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {وَأَغْطَشَ لَيْلَهَا}؟",
+    "correctAnswer": "أظلم ليل السماء بغروب الشمس."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {وَالْأَرْضَ بَعْدَ ذَلِكَ دَحَاهَا}؟",
+    "correctAnswer": "بسطها ومهدها لسكنى أهلها ومعيشتهم."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {الطَّامَّةُ الْكُبْرَى}؟",
+    "correctAnswer": "القيامة التي تعظم أهوالها وتفوق كل داهية."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {وَآثَرَ الْحَيَاةَ الدُّنْيَا}؟",
+    "correctAnswer": "قدم شهوات الدنيا الفانية على طاعة الله والآخرة."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما معنى {أَيَّانَ مُرْسَاهَا}؟",
+    "correctAnswer": "متى وقت وقوع الساعة وقيامها؟"
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "عبس",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {عَبَسَ وَتَوَلَّى}؟",
+    "correctAnswer": "قطب وجهه وأعرض (في شأن ابن أم مكتوم الأعمى رضي الله عنه)."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "عبس",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {فَأَنتَ لَهُ تَصَدَّى}؟",
+    "correctAnswer": "تقبل عليه وتهتم بدعوته طمعاً في إسلامه."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "عبس",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {فَأَنتَ عَنْهُ تَلَهَّى}؟",
+    "correctAnswer": "تتشاغل وتنصرف عنه."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "عبس",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {بِأَيْدِي سَفَرَةٍ}؟",
+    "correctAnswer": "الملائكة الكتبة الذين ينقلون الوحي من اللوح المحفوظ."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "عبس",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {فَأَقْبَرَهُ}؟",
+    "correctAnswer": "جعله ذا قبر يُدفن فيه تكريماً له لا يُلقى للسباع."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "عبس",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {إِذَا شَاءَ أَنشَرَهُ}؟",
+    "correctAnswer": "إذا أراد الله أحياه وبعثه من قبره."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "عبس",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {وَعِنَبًا وَقَضْبًا}؟",
+    "correctAnswer": "العنب المعروف، والقضب: العلف الرطب للدواب كالبرسيم."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "عبس",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {وَحَدَائِقَ غُلْبًا}؟",
+    "correctAnswer": "بساتين عظيمة الأشجار متكاثفة الأغصان."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "عبس",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {وَفَاكِهَةً وَأَبًّا}؟",
+    "correctAnswer": "الفاكهة: ما يتفكه به الإنسان، والأب: الكلأ والعشب الذي ترعاه الأنعام."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "عبس",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {الصَّاخَّةُ}؟",
+    "correctAnswer": "صيحة القيامة التي تكاد تصم الآذان لشدتها."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "عبس",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {وُجُوهٌ يَوْمَئِذٍ مُّسْفِرَةٌ}؟",
+    "correctAnswer": "مضيئة مشرقة بالسرور والبشر."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "عبس",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {تَرْهَقُهَا قَتَرَةٌ}؟",
+    "correctAnswer": "يغشاها سواد وكآبة وذلة."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "التكوير",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {الشَّمْسُ كُوِّرَتْ}؟",
+    "correctAnswer": "لفت وذهب ضوؤها وأظلمت."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "التكوير",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {النُّجُومُ انكَدَرَتْ}؟",
+    "correctAnswer": "تساقطت وتناثرت وطمس نورها."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "التكوير",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {الْعِشَارُ عُطِّلَتْ}؟",
+    "correctAnswer": "النوق الحوامل النفيسة أهملت بلا راع لشدة الهول."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "التكوير",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {الْبِحَارُ سُجِّرَتْ}؟",
+    "correctAnswer": "أوقدت فصارت ناراً تتأجج."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "التكوير",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {النُّفُوسُ زُوِّجَتْ}؟",
+    "correctAnswer": "قرنت كل نفس بنظيرها في العمل (الأبرار مع الأبرار والفجار مع الفجار)."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "التكوير",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {الْمَوْءُودَةُ سُئِلَتْ}؟",
+    "correctAnswer": "البنت التي كانت تُدفن حية في الجاهلية تسأل تبكيتاً لقاتلها."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "التكوير",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {السَّمَاءُ كُشِطَتْ}؟",
+    "correctAnswer": "نزعت وطويت كما ينزع الغطاء."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "التكوير",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {الْجَنَّةُ أُزْلِفَتْ}؟",
+    "correctAnswer": "قربت وأدنيت للمتقين ليدخلوها."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "التكوير",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {الْجَوَارِ الْكُنَّسِ}؟",
+    "correctAnswer": "الكواكب التي تجري في أفلاكها ثم تستتر في مغاربها."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "التكوير",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {وَاللَّيْلِ إِذَا عَسْعَسَ}؟",
+    "correctAnswer": "أقبل بظلامه أو أدبر ذاهباً."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "التكوير",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {عَلَى الْغَيْبِ بِضَنِينٍ}؟",
+    "correctAnswer": "ليس النبي ﷺ ببخيل في تبليغ الوحي والقرآن بل يبلغه كاملاً."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الانفطار",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {السَّمَاءُ انفَطَرَتْ}؟",
+    "correctAnswer": "انشقت وتصدعت عند قيام الساعة."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الانفطار",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {الْبِحَارُ فُجِّرَتْ}؟",
+    "correctAnswer": "فتح بعضها على بعض فصارت بحراً واحداً عظيماً."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الانفطار",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {الْقُبُورُ بُعْثِرَتْ}؟",
+    "correctAnswer": "قلب ترابها وأخرج من فيها من الموتى أحياء."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الانفطار",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {مَا غَرَّكَ بِرَبِّكَ الْكَرِيمِ}؟",
+    "correctAnswer": "أي شيء خدعك وجرأك على عصيان ربك العظيم المنعم؟"
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الانفطار",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {فَسَوَّاكَ فَعَدَلَكَ}؟",
+    "correctAnswer": "جعل أعضاءك سليمة متناسقة، ومعتدلة القامة والخلقة."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "المطففين",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {وَيْلٌ لِّلْمُطَفِّفِينَ}؟",
+    "correctAnswer": "هلاك وعذاب شديد للذين ينقصون المكيال والميزان."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "المطففين",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {لَفِي سِجِّينٍ}؟",
+    "correctAnswer": "كتاب الفجار مثبت في ديوان الشر في أسفل سافلين."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "المطففين",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {رَانَ عَلَى قُلُوبِهِم}؟",
+    "correctAnswer": "غطى الذنب قلوبهم وطبع عليها لكثرة معاصيهم."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "المطففين",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {لَفِي عِلِّيِّينَ}؟",
+    "correctAnswer": "كتاب الأبرار في أعلى الجنان ومنازل المقربين."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "المطففين",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {مِن رَّحِيقٍ مَّخْتُومٍ}؟",
+    "correctAnswer": "شراب خالص من خمر الجنة مختوم إناؤه لا يمسه أحد قبلهم."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "المطففين",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {يَتَغَامَزُونَ}؟",
+    "correctAnswer": "يشير بعضهم إلى بعض بالعين استهزاء بالمؤمنين."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "المطففين",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {هَلْ ثُوِّبَ الْكُفَّارُ}؟",
+    "correctAnswer": "هل جوزي الكفار جزاء عادلاً على سخريتهم؟ نعم."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الانشقاق",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {وَأَذِنَتْ لِرَبِّهَا وَحُقَّتْ}؟",
+    "correctAnswer": "سمعت وأطاعت أمر ربها بالانشقاق، وحق لها أن تطيع."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الانشقاق",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {كَادِحٌ إِلَى رَبِّكَ كَدْحًا}؟",
+    "correctAnswer": "ساع بجهدك في عملك من خير أو شر حتى تلقى ربك."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الانشقاق",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {فَسَوْفَ يَدْعُو ثُبُورًا}؟",
+    "correctAnswer": "ينادي بالهلاك على نفسه قائلاً: يا ويلاه يا هلاكاه."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الانشقاق",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {أَن لَّن يَحُورَ}؟",
+    "correctAnswer": "ظن أنه لن يرجع إلى ربه حياً للحساب."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الانشقاق",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {فَلَا أُقْسِمُ بِالشَّفَقِ}؟",
+    "correctAnswer": "أقسم بالحمرة التي تظهر في الأفق بعد غروب الشمس."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الانشقاق",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {وَالْقَمَرِ إِذَا اتَّسَقَ}؟",
+    "correctAnswer": "تم نوره واجتمع فصار بدراً كاملاً."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الانشقاق",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {طَبَقًا عَن طَبَقٍ}؟",
+    "correctAnswer": "حالاً بعد حال (حياة وموتاً وبعثاً وحساباً)."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الانشقاق",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {أَجْرٌ غَيْرُ مَمْنُونٍ}؟",
+    "correctAnswer": "ثواب دائم غير مقطوع أبداً."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "البروج",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {ذَاتِ الْبُرُوجِ}؟",
+    "correctAnswer": "السماء ذات المنازل العظيمة للكواكب والنجوم."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "البروج",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {أَصْحَابُ الْأُخْدُودِ}؟",
+    "correctAnswer": "الظالمون الذين شقوا خندقاً عظيماً في الأرض وأوقدوا فيه النار."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "البروج",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {وَمَا نَقَمُوا مِنْهُمْ}؟",
+    "correctAnswer": "ما كرهوا وعابوا منهم ذنباً إلا إيمانهم بالله."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "البروج",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {الْغَفُورُ الْوَدُودُ}؟",
+    "correctAnswer": "الساتر لذنوب التائبين المحب لأوليائه المؤمنين."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الطارق",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {وَالطَّارِقِ}؟",
+    "correctAnswer": "النجم الذي يظهر ليلاً ويختفي نهاراً."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الطارق",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {النَّجْمُ الثَّاقِبُ}؟",
+    "correctAnswer": "المضيء المتلألئ الذي يثقب الظلام بنوره."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الطارق",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {يَوْمَ تُبْلَى السَّرَائِرُ}؟",
+    "correctAnswer": "تختبر وتكشف خفايا القلوب والنيات والأعمال."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الطارق",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {ذَاتِ الرَّجْعِ} و {ذَاتِ الصَّدْعِ}؟",
+    "correctAnswer": "ذات الرجع: السماء ذات المطر المتكرر، وذات الصدع: الأرض التي تتشقق بالنبات."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الطارق",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {أَمْهِلْهُمْ رُوَيْدًا}؟",
+    "correctAnswer": "أخرهم قليلاً ولا تستعجل لهم العقاب."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الأعلى",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {فَجَعَلَهُ غُثَاءً أَحْوَى}؟",
+    "correctAnswer": "جعله بعد خضرته يابساً هشيماً أسود اللون."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الأعلى",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {وَنُيَسِّرُكَ لِلْيُسْرَى}؟",
+    "correctAnswer": "نوفقك للشريعة السهلة السمحة والأعمال الموصلة للجنة."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الأعلى",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {قَدْ أَفْلَحَ مَن تَزَكَّى}؟",
+    "correctAnswer": "فاز وسعد من طهر نفسه من الشرك والمعاصي."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الغاشية",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {حَدِيثُ الْغَاشِيَةِ}؟",
+    "correctAnswer": "خبر القيامة التي تغشى الناس وتعمهم بأهوالها."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الغاشية",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {عَامِلَةٌ نَّاصِبَةٌ}؟",
+    "correctAnswer": "متعبة في النار بجر السلاسل والأغلال."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الغاشية",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {مِنْ عَيْنٍ آنِيَةٍ}؟",
+    "correctAnswer": "عين ماء بلغت غاية الحرارة والغليان."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الغاشية",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {إِلَّا مِن ضَرِيعٍ}؟",
+    "correctAnswer": "نبات ذو شوك من خبيث الطعم والرائحة."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الغاشية",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {وَنَمَارِقُ مَصْفُوفَةٌ * وَزَرَابِيُّ مَبْثُوثَةٌ}؟",
+    "correctAnswer": "النمارق: وسائد مرتبة، والزرابي: بسط فاخرة مبسوطة في المجالس."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الغاشية",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {لَّسْتَ عَلَيْهِم بِمُصَيْطِرٍ}؟",
+    "correctAnswer": "لست بمتسلط تُجبرهم على الإيمان."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الفجر",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {لِّذِي حِجْرٍ}؟",
+    "correctAnswer": "لصاحب عقل ولب ينهاه عما يضره."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الفجر",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {جَابُوا الصَّخْرَ بِالْوَادِ}؟",
+    "correctAnswer": "نحتوا الصخور وقطعوها ليبنوا بيوتاً في وادي القرى (قوم ثمود)."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الفجر",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {سَوْطَ عَذَابٍ}؟",
+    "correctAnswer": "عذاباً شديداً متتابعاً ومهلكاً."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الفجر",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {فَقَدَرَ عَلَيْهِ رِزْقَهُ}؟",
+    "correctAnswer": "ضيق عليه رزقه وقلله اختباراً له."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الفجر",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {التُّرَاثَ أَكْلًا لَّمًّا}؟",
+    "correctAnswer": "تأكلون الميراث جمعاً بين نصيبكم ونصيب الضعفاء والنساء."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "البلد",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {فِي كَبَدٍ}؟",
+    "correctAnswer": "في مشقة وتعب ومكابدة لأمور الدنيا والآخرة."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "البلد",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {أَهْلَكْتُ مَالًا لُّبَدًا}؟",
+    "correctAnswer": "أنفقت مالاً كثيراً متراكماً في معاداة الإسلام."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "البلد",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {وَهَدَيْنَاهُ النَّجْدَيْنِ}؟",
+    "correctAnswer": "بينا له طريقي الخير والشر والهدى والضلال."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "البلد",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {فَلَا اقْتَحَمَ الْعَقَبَةَ}؟",
+    "correctAnswer": "هلا تجاوز عقبة النفس والشيطان بالأعمال الصالحة."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "البلد",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {فِي يَوْمٍ ذِي مَسْغَبَةٍ}؟",
+    "correctAnswer": "في يوم مجاعة شديدة وحاجة."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "البلد",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {ذَا مَتْرَبَةٍ}؟",
+    "correctAnswer": "شديد الفقر حتى لصق بالتراب من حاجته."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "البلد",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {نَارٌ مُّؤْصَدَةٌ}؟",
+    "correctAnswer": "مغلقة مطبقة عليهم لا مخرج لهم منها."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الشمس",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {وَمَا طَحَاهَا}؟",
+    "correctAnswer": "بسط الأرض ووسعها من جميع جوانبها."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الشمس",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {مَن دَسَّاهَا}؟",
+    "correctAnswer": "أخفى نفسه وأهلكها بالمعاصي والذنوب."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الشمس",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {فَدَمْدَمَ عَلَيْهِمْ}؟",
+    "correctAnswer": "فأطبق الله عليهم العذاب وأهلكهم."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الليل",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {إِنَّ سَعْيَكُمْ لَشَتَّى}؟",
+    "correctAnswer": "إن عملكم لمختلف؛ فمنه الطاعة ومنه المعصية."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الليل",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {وَصَدَّقَ بِالْحُسْنَى}؟",
+    "correctAnswer": "آمن بكلمة التوحيد (لا إله إلا الله) وبوعد الله بالجنة."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الليل",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {إِذَا تَرَدَّى}؟",
+    "correctAnswer": "إذا سقط وهلك في جهنم."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الليل",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {نَارًا تَلَظَّى}؟",
+    "correctAnswer": "تتلهب وتشتعل بشدة."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الضحى",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {وَاللَّيْلِ إِذَا سَجَى} و {مَا وَدَّعَكَ رَبُّكَ وَمَا قَلَى}؟",
+    "correctAnswer": "سجى: سكن واشتد ظلامه، وما ودعك: ما تركك، وما قلى: ما أبغضك."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الضحى",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {فَلَا تَقْهَرْ} و {فَلَا تَنْهَرْ} في سورة الضحى؟",
+    "correctAnswer": "فلا تقهر: لا تذل اليتيم، وفلا تنهر: لا تزجر السائل بغلظة."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الشرح",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {وِزْرَكَ * الَّذِي أَنقَضَ ظَهْرَكَ}؟",
+    "correctAnswer": "حملك الثقيل الذي أثقل ظهرك."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الشرح",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {فَإِذَا فَرَغْتَ فَانصَبْ}؟",
+    "correctAnswer": "إذا فرغت من أعمالك فاجتهد في العبادة والدعاء."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "التين",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {طُورِ سِينِينَ} و {الْبَلَدِ الْأَمِينِ}؟",
+    "correctAnswer": "طور سينين: جبل الطور بسيناء، والبلد الأمين: مكة المكرمة الآمنة."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "العلق",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {لَنَسْفَعًا بِالنَّاصِيَةِ}؟",
+    "correctAnswer": "لنأخذن بمقدمة رأسه بعنف إلى النار."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "العلق",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {فَلْيَدْعُ نَادِيَهُ * سَنَدْعُ الزَّبَانِيَةَ}؟",
+    "correctAnswer": "ناديه: أهل مجلسه وعشيرته، والزبانية: ملائكة العذاب الشداد."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "القدر",
+    "ageGroup": "over10",
+    "questionText": "من هو {الرُّوحُ} في سورة القدر؟ وما معنى {مَطْلَعِ الْفَجْرِ}؟",
+    "correctAnswer": "الروح: جبريل عليه السلام، ومطلع الفجر: وقت طلوع الفجر."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "البينة",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {مُنفَكِّينَ} و {خَيْرُ الْبَرِيَّةِ}؟",
+    "correctAnswer": "منفكين: منتهين وتاركين كفرهم، وخير البرية: خير الخلق."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الزلزلة",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {أَثْقَالَهَا} و {أَشْتَاتًا} و {مِثْقَالَ ذَرَّةٍ}؟",
+    "correctAnswer": "أثقالها: كنوزها وموتاها، أشتاتاً: جماعات متفرقة، مثقال ذرة: وزن أصغر نملة أو هباءة."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "العاديات",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {الْعَادِيَاتِ ضَبْحًا * فَالْمُورِيَاتِ قَدْحًا}؟",
+    "correctAnswer": "العاديات ضبحاً: خيل المجاهدين تعدو ويُسمع صوت أنفاسها، والموريات قدحاً: تخرج الشرر بحوافرها."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "العاديات",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {فَأَثَرْنَ بِهِ نَقْعًا} و {لَكَنُودٌ}؟",
+    "correctAnswer": "نقعاً: غباراً، ولكنود: لجحود لنعم ربه."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "القارعة",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {كَالْعِهْنِ الْمَنفُوشِ} و {فَأُمُّهُ هَاوِيَةٌ}؟",
+    "correctAnswer": "كالعهن المنفوش: كالصوف الملون المندوف، فأمه هاوية: فمأواه جهنم يهوي فيها على رأسه."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "التكاثر",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {أَلْهَاكُمُ التَّكَاثُرُ * حَتَّى زُرْتُمُ الْمَقَابِرَ}؟",
+    "correctAnswer": "شغلكم التفاخر بالمال والولد حتى متم ودفنتم."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الهمزة",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {هُمَزَةٍ لُّمَزَةٍ} و {الْحُطَمَةِ}؟",
+    "correctAnswer": "همزة لمزة: المغتاب العياب للناس، والحطمة: النار التي تحطم ما يُلقى فيها."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الفيل",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {طَيْرًا أَبَابِيلَ} و {كَعَصْفٍ مَّأْكُولٍ}؟",
+    "correctAnswer": "طيراً أبابيل: جماعات متتابعة، وكعصف مأكول: كورق زرع أكلته الدواب."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "قريش",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {لِإِيلَافِ قُرَيْشٍ}؟",
+    "correctAnswer": "لتأليف قريش واعتيادهم التجارة بأمان في رحلتي الشتاء والصيف."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الماعون",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {يَدُعُّ الْيَتِيمَ} و {الْمَاعُونَ}؟",
+    "correctAnswer": "يدع اليتيم: يدفعه بعنف وقسوة، والماعون: الأشياء البسيطة التي يتعاون بها الجيران."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الكوثر",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {شَانِئَكَ هُوَ الْأَبْتَرُ}؟",
+    "correctAnswer": "مبغضك وعدوك هو المنقطع عن كل خير وذكر حسن."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "المسد",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {تَبَّتْ يَدَا أَبِي لَهَبٍ} و {حَبْلٌ مِّن مَّسَدٍ}؟",
+    "correctAnswer": "تبت: خسرت وهلكت، ومن مسد: حبل مفتول من ليف خشن."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الإخلاص",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {اللَّهُ الصَّمَدُ} و {كُفُوًا أَحَدٌ}؟",
+    "correctAnswer": "الصمد: السيد المقصود في جميع الحوائج، وكفواً أحد: نظيراً ومماثلاً."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الفلق",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {غَاسِقٍ إِذَا وَقَبَ} و {النَّفَّاثَاتِ فِي الْعُقَدِ}؟",
+    "correctAnswer": "غاسق إذا وقب: الليل إذا اشتد ظلامه، والنفاثات في العقد: الساحرات اللاتي ينفثن في عقد الخيوط."
+  },
+  {
+    "stage": 2,
+    "category": "meaning",
+    "surahName": "الناس",
+    "ageGroup": "over10",
+    "questionText": "ما معنى {الْوَسْوَاسِ الْخَنَّاسِ}؟",
+    "correctAnswer": "الشيطان الذي يتأخر ويختفي عند ذكر الله."
+  },
+  {
+    "stage": 2,
+    "category": "mutashabih",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما الفرق في الترتيب بين خلق الأرض والجبال في سورة النبأ وسورة الغاشية؟",
+    "correctAnswer": "في النبأ والنازعات تبدأ بـ (الأرض) ثم (الجبال): {أَلَمْ نَجْعَلِ الْأَرْضَ مِهَادًا * وَالْجِبَالَ أَوْتَادًا}، أما في الغاشية فتبدأ بـ (الجبال) ثم (الأرض): {وَإِلَى الْجِبَالِ كَيْفَ نُصِبَتْ * وَإِلَى الْأَرْضِ كَيْفَ سُطِحَتْ}."
+  },
+  {
+    "stage": 2,
+    "category": "mutashabih",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما الفرق في إنزال الماء وإخراج النبات بين سورة النبأ وسورة عبس؟",
+    "correctAnswer": "في النبأ: {لِّنُخْرِجَ بِهِ حَبًّا وَنَبَاتًا}، وفي عبس: {فَأَنبَتْنَا فِيهَا حَبًّا * وَعِنَبًا وَقَصْبًا}."
+  },
+  {
+    "stage": 2,
+    "category": "mutashabih",
+    "surahName": "النبأ",
+    "ageGroup": "under10",
+    "questionText": "ما الفرق في آية تسيير الجبال بين سورة النبأ وسورة التكوير؟",
+    "correctAnswer": "في النبأ الفعل قبل الجبال: {وَسُيِّرَتِ الْجِبَالُ فَكَانَتْ سَرَابًا}، وفي التكوير الجبال قبل الفعل: {وَإِذَا الْجِبَالُ سُيِّرَتْ}."
+  },
+  {
+    "stage": 2,
+    "category": "mutashabih",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما الفرق بين ختام آية {إِلَى رَبِّكَ مُنتَهَاهَا} في النازعات ومثيلتها في سورة العلق؟",
+    "correctAnswer": "في النازعات: {إِلَى رَبِّكَ مُنتَهَاهَا} (الضمير يعود على الساعة)، وفي العلق: {إِنَّ إِلَى رَبِّكَ الرُّجْعَى}."
+  },
+  {
+    "stage": 2,
+    "category": "mutashabih",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما السور الثلاث في جزء عمّ التي تبدأ فيها القصة أو الخبر بـ {هَلْ أَتَاكَ حَدِيثُ...}؟",
+    "correctAnswer": "النازعات: {هَلْ أَتَاكَ حَدِيثُ مُوسَى}، البروج: {هَلْ أَتَاكَ حَدِيثُ الْجُنُودِ}، الغاشية: {هَلْ أَتَاكَ حَدِيثُ الْغَاشِيَةِ}."
+  },
+  {
+    "stage": 2,
+    "category": "mutashabih",
+    "surahName": "النازعات",
+    "ageGroup": "under10",
+    "questionText": "ما الفرق في قصة موسى بين سورة النازعات وسورة طه عند قوله {اذْهَبْ إِلَى فِرْعَوْنَ إِنَّهُ طَغَى}؟",
+    "correctAnswer": "في النازعات سبقتها {إِذْ نَادَاهُ رَبُّهُ بِالْوَادِ الْمُقَدَّسِ طُوًى} وبعدها {فَقُلْ هَل لَّكَ إِلَى أَن تَزَكَّى}، وفي طه جاءت مباشرة وبعدها دعاء موسى {قَالَ رَبِّ اشْرَحْ لِي صَدْرِي}."
+  },
+  {
+    "stage": 2,
+    "category": "mutashabih",
+    "surahName": "عبس",
+    "ageGroup": "over10",
+    "questionText": "ما الفرق اللفظي الدقيق بين آية {كَلَّا إِنَّهَا تَذْكِرَةٌ} في عبس ومثيلتها في سورة المدثر؟",
+    "correctAnswer": "في عبس: {كَلَّا إِنَّهَا تَذْكِرَةٌ} (بالهاء والألف)، وفي المدثر: {كَلَّا إِنَّهُ تَذْكِرَةٌ} (بالهاء فقط)."
+  },
+  {
+    "stage": 2,
+    "category": "mutashabih",
+    "surahName": "عبس",
+    "ageGroup": "over10",
+    "questionText": "ما الفرق في ترتيب الأقارب يوم القيامة بين سورة عبس وسورة المعارج؟",
+    "correctAnswer": "في عبس يبدأ بالأقرب فالأقرب: {مِنْ أَخِيهِ * وَأُمِّهِ وَأَبِيهِ * وَصَاحِبَتِهِ وَبَنِيهِ}، وفي المعارج العكس: {بِبَنِيهِ * وَصَاحِبَتِهِ وَأَخِيهِ}."
+  },
+  {
+    "stage": 2,
+    "category": "mutashabih",
+    "surahName": "عبس",
+    "ageGroup": "over10",
+    "questionText": "ما الفرق في ترتيب ذكر الوجوه يوم القيامة بين سورة عبس وسورة الغاشية؟",
+    "correctAnswer": "في عبس تبدأ بوجوه المؤمنين: {وُجُوهٌ يَوْمَئِذٍ مُّسْفِرَةٌ}، وفي الغاشية تبدأ بوجوه الكفار: {وُجُوهٌ يَوْمَئِذٍ خَاشِعَةٌ}."
+  },
+  {
+    "stage": 2,
+    "category": "mutashabih",
+    "surahName": "التكوير",
+    "ageGroup": "over10",
+    "questionText": "ما الفرق في القسم بالليل والصبح/النهار بين سورة التكوير وسورة الليل؟",
+    "correctAnswer": "في التكوير: {وَاللَّيْلِ إِذَا عَسْعَسَ * وَالصُّبْحِ إِذَا تَنَفَّسَ}، وفي الليل: {وَاللَّيْلِ إِذَا يَغْشَى * وَالنَّهَارِ إِذَا تَجَلَّى}."
+  },
+  {
+    "stage": 2,
+    "category": "mutashabih",
+    "surahName": "الانفطار",
+    "ageGroup": "over10",
+    "questionText": "ما الفرق في نداء {يَا أَيُّهَا الْإِنسَانُ} بين سورة الانفطار وسورة الانشقاق؟",
+    "correctAnswer": "في الانفطار سؤال: {مَا غَرَّكَ بِرَبِّكَ الْكَرِيمِ}، وفي الانشقاق تأكيد: {إِنَّكَ كَادِحٌ إِلَى رَبِّكَ كَدْحًا فَمُلَاقِيهِ}."
+  },
+  {
+    "stage": 2,
+    "category": "mutashabih",
+    "surahName": "الانفطار",
+    "ageGroup": "over10",
+    "questionText": "ما الفرق بعد قوله تعالى {إِنَّ الْأَبْرَارَ لَفِي نَعِيمٍ} بين سورة الانفطار وسورة المطففين؟",
+    "correctAnswer": "في الانفطار تأتي آية الفجار بعدها: {وَإِنَّ الْفُجَّارَ لَفِي جَحِيمٍ}، وفي المطففين وصف الأبرار: {عَلَى الْأَرَائِكِ يَنظُرُونَ}."
+  },
+  {
+    "stage": 2,
+    "category": "mutashabih",
+    "surahName": "الانشقاق",
+    "ageGroup": "over10",
+    "questionText": "كم مرة تتكرر آية {وَأَذِنَتْ لِرَبِّهَا وَحُقَّتْ} في أول سورة الانشقاق ولمن تعود في كل مرة؟",
+    "correctAnswer": "تتكرر مرتين في أول الانشقاق: الأولى للسماء بعد {إِذَا السَّمَاءُ انشَقَّتْ}، والثانية للأرض بعد {وَإِذَا الْأَرْضُ مُدَّتْ}."
+  },
+  {
+    "stage": 2,
+    "category": "mutashabih",
+    "surahName": "البروج",
+    "ageGroup": "over10",
+    "questionText": "بماذا انفردت سورة البروج في ختام آية {ذَلِكَ الْفَوْزُ الْكَبِيرُ} عن باقي القرآن؟",
+    "correctAnswer": "البروج هي السورة الوحيدة في المصحف التي خُتمت الآية فيها بـ {الْفَوْزُ الْكَبِيرُ}، بينما باقي القرآن {الْفَوْزُ الْعَظِيمُ}."
+  },
+  {
+    "stage": 2,
+    "category": "mutashabih",
+    "surahName": "الأعلى",
+    "ageGroup": "over10",
+    "questionText": "ما الفرق في آية التذكير بين سورة الأعلى وسورة الغاشية؟",
+    "correctAnswer": "في الأعلى: {فَذَكِّرْ إِن نَّفَعَتِ الذِّكْرَى}، وفي الغاشية: {فَذَكِّرْ إِنَّمَا أَنتَ مُذَكِّرٌ}."
+  },
+  {
+    "stage": 2,
+    "category": "mutashabih",
+    "surahName": "الأعلى",
+    "ageGroup": "over10",
+    "questionText": "ما الفرق في آية الفلاح بالتزكية بين سورة الأعلى وسورة الشمس؟",
+    "correctAnswer": "في الأعلى: {قَدْ أَفْلَحَ مَن تَزَكَّى} (بدون ضمير)، وفي الشمس: {قَدْ أَفْلَحَ مَن زَكَّاهَا} (بالضمير العائد على النفس)."
+  },
+  {
+    "stage": 2,
+    "category": "mutashabih",
+    "surahName": "الشرح",
+    "ageGroup": "over10",
+    "questionText": "ما الفرق اللفظي بين الآيتين المتتابعتين {فَإِنَّ مَعَ الْعُسْرِ يُسْرًا * إِنَّ مَعَ الْعُسْرِ يُسْرًا} في سورة الشرح؟",
+    "correctAnswer": "الأولى بالفاء {فَإِنَّ مَعَ الْعُسْرِ يُسْرًا}، والثانية بدون فاء {إِنَّ مَعَ الْعُسْرِ يُسْرًا}."
+  },
+  {
+    "stage": 2,
+    "category": "mutashabih",
+    "surahName": "التين",
+    "ageGroup": "over10",
+    "questionText": "ما الفرق بين آية {إِلَّا الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ...} في سورة الانشقاق وسورة التين؟",
+    "correctAnswer": "في الانشقاق بدون فاء: {لَهُمْ أَجْرٌ غَيْرُ مَمْنُونٍ}، وفي التين بالفاء: {فَلَهُمْ أَجْرٌ غَيْرُ مَمْنُونٍ}."
+  },
+  {
+    "stage": 2,
+    "category": "mutashabih",
+    "surahName": "الزلزلة",
+    "ageGroup": "over10",
+    "questionText": "ما الفرق في حرف العطف بين الآيتين الأخيرتين في سورة الزلزلة؟",
+    "correctAnswer": "الأولى بالفاء: {فَمَن يَعْمَلْ مِثْقَالَ ذَرَّةٍ خَيْرًا يَرَهُ}، والثانية بالواو: {وَمَن يَعْمَلْ مِثْقَالَ ذَرَّةٍ شَرًّا يَرَهُ}."
+  },
+  {
+    "stage": 2,
+    "category": "mutashabih",
+    "surahName": "الكافرون",
+    "ageGroup": "over10",
+    "questionText": "كيف نميز بين الآيات الأربع المتشابهة في سورة الكافرون دون خلط؟",
+    "correctAnswer": "الآية 3 والآية 5 متطابقتان تماماً {وَلَا أَنتُمْ عَابِدُونَ مَا أَعْبُدُ}، أما الآية 2 فبالفعل {لَا أَعْبُدُ}، والآية 4 بالاسم {وَلَا أَنَا عَابِدٌ}."
+  },
+  {
+    "stage": 2,
+    "category": "mutashabih",
+    "surahName": "الناس",
+    "ageGroup": "over10",
+    "questionText": "ما الفرق في الاستعاذة بين سورة الفلق وسورة الناس؟",
+    "correctAnswer": "في الفلق الاستعاذة بصفة واحدة {بِرَبِّ الْفَلَقِ} من 4 شرور خارجية، وفي الناس بـ 3 صفات {بِرَبِّ النَّاسِ * مَلِكِ النَّاسِ * إِلَهِ النَّاسِ} من شر واحد داخلي وهو الوسواس."
+  }
+]

@@ -55,6 +55,11 @@ export default function SuperAdminDashboard() {
     alertPenalty: 3,
     correctionPenalty: 6,
   });
+  const [sardQualificationData, setSardQualificationData] = useState({
+    stage1PassScore: 500,
+    stage1MaxScore: 560,
+    manualQualifications: [],
+  });
   const [sardSettingsStatus, setSardSettingsStatus] = useState("");
   const [sardConfigRefreshKey, setSardConfigRefreshKey] = useState(0);
   const [sardReceptionSearch, setSardReceptionSearch] = useState("");
@@ -290,6 +295,13 @@ export default function SuperAdminDashboard() {
           ...current,
           ...settingsResponse.data.settings,
         }));
+        setSardQualificationData((current) => ({
+          ...current,
+          ...settingsResponse.data.qualificationSettings,
+          manualQualifications:
+            settingsResponse.data.qualificationSettings?.manualQualifications ||
+            [],
+        }));
         setSardStudents(leaderboardResponse.data.students || []);
         const sessions = sessionsResponse.data.sessions || [];
         setSardSessions(sessions);
@@ -306,7 +318,7 @@ export default function SuperAdminDashboard() {
     return () => {
       active = false;
     };
-  }, [activeTab]);
+  }, [activeTab, sardConfigRefreshKey]);
 
   useEffect(() => {
     if (activeTab !== "sard" || !selectedSardSessionId) return undefined;
@@ -425,6 +437,147 @@ export default function SuperAdminDashboard() {
     link.download = "juz-amma-sard-leaderboard.csv";
     link.click();
     URL.revokeObjectURL(url);
+  };
+
+  const printQualifiedSardStudents = () => {
+    setSardStatus("");
+    setSardStatusIsError(false);
+    const passScore = Number(sardQualificationData.stage1PassScore);
+    const stage1MaxScore = Number(
+      sardQualificationData.stage1MaxScore || sardSettings.maxScore,
+    );
+    const qualifiedStudents = sardStudents.flatMap((student) => {
+      const evaluation = student.latestEvaluation;
+      const score = evaluation?.scoreOverride ?? evaluation?.finalScore;
+      const maxScore = Number(evaluation?.maxScore);
+      const normalizedScore =
+        evaluation?.completionStatus !== "incomplete" &&
+        Number.isFinite(score) &&
+        Number.isFinite(maxScore) &&
+        maxScore > 0
+          ? (score / maxScore) * stage1MaxScore
+          : null;
+      const passedByScore =
+        normalizedScore !== null && normalizedScore >= passScore;
+      const manualQualification =
+        sardQualificationData.manualQualifications.find(
+          (qualification) =>
+            qualification.active !== false &&
+            qualification.qualifiedStage === 2 &&
+            String(qualification.studentId) === String(student._id),
+        );
+
+      if (!passedByScore && !manualQualification) return [];
+
+      const overrides = evaluation?.adminOverrides || [];
+      const latestOverride = overrides[overrides.length - 1];
+      const reasons = [];
+      if (latestOverride) {
+        reasons.push(
+          `تعديل النتيجة: ${latestOverride.reason || "تم تعديل النتيجة"}`,
+        );
+      }
+      if (manualQualification?.reason) {
+        reasons.push(`سبب التأهيل الاستثنائي: ${manualQualification.reason}`);
+      }
+
+      return [
+        {
+          code: student.competitionCode || "",
+          name: `${student.firstName || ""} ${student.lastName || ""}`.trim(),
+          score:
+            Number.isFinite(score) && Number.isFinite(maxScore)
+              ? `${score} / ${maxScore}`
+              : "بدون درجة",
+          status: passedByScore ? "متأهل بالدرجة" : "تأهيل استثنائي",
+          reason:
+            reasons.join(" — ") ||
+            (manualQualification ? "تأهيل استثنائي من الإدارة" : "—"),
+        },
+      ];
+    });
+
+    const headers = ["الكود", "الاسم", "النتيجة", "حالة التأهل", "سبب الاستثناء/التعديل"];
+    const escapeHtml = (value) =>
+      String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    const valuesForStudent = (student) => [
+      student.code,
+      student.name,
+      student.score,
+      student.status,
+      student.reason,
+    ];
+    const csv = [headers, ...qualifiedStudents.map(valuesForStudent)]
+      .map((row) =>
+        row
+          .map((value) => {
+            const safeValue = /^\s*[=+\-@]/.test(String(value))
+              ? `'${value}`
+              : value;
+            return `"${String(safeValue ?? "").replace(/"/g, '""')}"`;
+          })
+          .join(","),
+      )
+      .join("\r\n");
+    const csvUrl = `data:text/csv;charset=utf-8,%EF%BB%BF${encodeURIComponent(csv)}`;
+    const popup = window.open("", "_blank");
+    if (!popup) {
+      setSardStatus("تعذر فتح نافذة التقرير. يرجى السماح بالنوافذ المنبثقة ثم المحاولة مجدداً.");
+      setSardStatusIsError(true);
+      return;
+    }
+
+    popup.document.open();
+    popup.document.write(`<!doctype html>
+      <html lang="ar" dir="rtl">
+        <head>
+          <meta charset="utf-8">
+          <title>المتأهلون للمرحلة الثانية - مسابقة السرد</title>
+          <style>
+            @page { size: A4 landscape; margin: 12mm; }
+            body { font-family: Tahoma, Arial, sans-serif; color: #0f172a; margin: 24px; }
+            h1 { color: #065f46; font-size: 22px; text-align: center; }
+            .actions { display: flex; justify-content: center; gap: 12px; margin: 20px 0; }
+            .actions a, .actions button { background: #047857; border: 0; border-radius: 6px; color: white; cursor: pointer; font: inherit; font-weight: bold; padding: 10px 16px; text-decoration: none; }
+            table { border-collapse: collapse; font-size: 13px; width: 100%; }
+            th, td { border: 1px solid #94a3b8; padding: 9px 10px; text-align: right; }
+            th { background: #065f46; color: white; }
+            tbody tr:nth-child(even) { background: #f1f5f9; }
+            @media print { body { margin: 0; } .actions { display: none; } }
+          </style>
+        </head>
+        <body>
+          <h1>المتأهلون للمرحلة التالية — مسابقة السرد</h1>
+          <div class="actions">
+            <button type="button" onclick="window.print()">طباعة / حفظ PDF</button>
+            <a href="${csvUrl}" download="sard-stage2-qualified.csv">تصدير CSV</a>
+          </div>
+          <table>
+            <thead><tr>${headers.map((header) => `<th>${escapeHtml(header)}</th>`).join("")}</tr></thead>
+            <tbody>${qualifiedStudents
+              .map(
+                (student) =>
+                  `<tr>${valuesForStudent(student)
+                    .map((value) => `<td>${escapeHtml(value)}</td>`)
+                    .join("")}</tr>`,
+              )
+              .join("")}
+              ${
+                qualifiedStudents.length
+                  ? ""
+                  : '<tr><td colspan="5">لا يوجد متأهلون للمرحلة التالية.</td></tr>'
+              }</tbody>
+          </table>
+        </body>
+      </html>`);
+    popup.document.close();
+    popup.focus();
+    popup.print();
   };
 
   const filteredSardStudents = sardStudents.filter((student) =>
@@ -3702,6 +3855,9 @@ export default function SuperAdminDashboard() {
                 <SardAdminStagesPanel
                   active={sardSection === "settings"}
                   refreshKey={sardConfigRefreshKey}
+                  onConfigSaved={() =>
+                    setSardConfigRefreshKey((key) => key + 1)
+                  }
                 />
 
                 <section hidden={sardSection !== "reception"} className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
@@ -3876,6 +4032,13 @@ export default function SuperAdminDashboard() {
                         placeholder="ابحث بكود BDR-105 أو اسم الطالب"
                         className="rounded-xl border border-slate-300 px-4 py-3 text-sm"
                       />
+                      <button
+                        type="button"
+                        onClick={printQualifiedSardStudents}
+                        className="rounded-xl border border-emerald-700 px-4 py-3 text-sm font-bold text-emerald-800 hover:bg-emerald-50"
+                      >
+                        طباعة / تصدير المتأهلين للمرحلة التالية
+                      </button>
                       <button type="button" onClick={exportSardCsv} className="rounded-xl border border-emerald-700 px-4 py-3 text-sm font-bold text-emerald-800 hover:bg-emerald-50">تصدير CSV</button>
                       <button type="button" onClick={() => window.print()} className="rounded-xl border border-slate-300 px-4 py-3 text-sm font-bold hover:bg-slate-50">طباعة</button>
                     </div>
