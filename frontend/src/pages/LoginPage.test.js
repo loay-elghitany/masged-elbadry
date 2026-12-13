@@ -218,6 +218,33 @@ describe("LoginPage", () => {
     });
   });
 
+  it("should display the server rate-limit message for HTTP 429", async () => {
+    const user = userEvent.setup();
+    const rateLimitMessage =
+      "تم تجاوز الحد المسموح لمحاولات الدخول، يرجى الانتظار 15 دقيقة والمحاولة مرة أخرى.";
+    api.post.mockRejectedValue({
+      response: {
+        status: 429,
+        data: { success: false, message: rateLimitMessage },
+      },
+    });
+
+    render(
+      <BrowserRouter>
+        <LoginPage />
+      </BrowserRouter>,
+    );
+
+    await user.type(
+      screen.getByLabelText(/رقم الهاتف أو كود المسابقة/i),
+      "user@example.com",
+    );
+    await user.type(screen.getByLabelText(/كلمة المرور/i), "password123");
+    await user.click(screen.getByRole("button", { name: /تسجيل الدخول/i }));
+
+    expect(await screen.findByText(rateLimitMessage)).toBeInTheDocument();
+  });
+
   it("should disable submit button while loading", async () => {
     const user = userEvent.setup();
     api.post.mockImplementation(

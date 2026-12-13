@@ -37,10 +37,14 @@ export default function LoginPage() {
       const route = roleRoutes[user.role] || "/";
       navigate(route);
     } catch (err) {
+      const rateLimitMessage =
+        "تم تجاوز الحد المسموح لمحاولات الدخول، يرجى الانتظار 15 دقيقة والمحاولة مرة أخرى.";
       setError(
-        err.response?.data?.message ||
-          err.message ||
-          "فشل تسجيل الدخول. يرجى المحاولة مرة أخرى.",
+        err.response?.status === 429
+          ? err.response.data?.message || rateLimitMessage
+          : err.response?.data?.message ||
+              err.message ||
+              "فشل تسجيل الدخول. يرجى المحاولة مرة أخرى.",
       );
     } finally {
       setLoading(false);

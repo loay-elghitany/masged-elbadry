@@ -157,19 +157,22 @@ const generalLimiter = rateLimit({
     error: "Too many requests from this IP, please try again later.",
   },
   skip: (req) => {
-    // Skip rate limiting for health checks
-    return req.path === "/api/health";
+    // Health checks and login attempts have dedicated rate-limit policies.
+    return req.path === "/api/health" || req.path === "/api/auth/login";
   },
 });
 
-// Strict rate limiter for auth endpoints: 5 requests per 15 minutes
+// Rate limit failed login attempts without penalizing successful logins.
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 5,
+  max: 30,
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
-    error: "Too many login attempts. Please try again after 15 minutes.",
+    success: false,
+    message:
+      "تم تجاوز الحد المسموح لمحاولات الدخول، يرجى الانتظار 15 دقيقة والمحاولة مرة أخرى.",
   },
 });
 

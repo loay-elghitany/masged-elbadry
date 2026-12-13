@@ -90,4 +90,38 @@ describe("POST /api/auth/login", () => {
       "البريد الإلكتروني أو رقم الهاتف أو كود المسابقة وكلمة المرور مطلوبة.",
     );
   });
+
+  it("should rate limit failed attempts while allowing successful logins", async () => {
+    const user = new User({
+      firstName: "Test",
+      lastName: "User",
+      email: "rate-limit@example.com",
+      password: "password123",
+      role: "SuperAdmin",
+    });
+    await user.save();
+
+    const login = (email, password) =>
+      request(app)
+        .post("/api/auth/login")
+        .set("X-Forwarded-For", "203.0.113.10")
+        .send({ email, password });
+
+    for (let attempt = 0; attempt < 29; attempt += 1) {
+      expect((await login("missing@example.com", "wrong")).status).toBe(401);
+    }
+
+    expect(
+      (await login("rate-limit@example.com", "password123")).status,
+    ).toBe(200);
+    expect((await login("missing@example.com", "wrong")).status).toBe(401);
+
+    const limitedResponse = await login("missing@example.com", "wrong");
+    expect(limitedResponse.status).toBe(429);
+    expect(limitedResponse.body).toEqual({
+      success: false,
+      message:
+        "تم تجاوز الحد المسموح لمحاولات الدخول، يرجى الانتظار 15 دقيقة والمحاولة مرة أخرى.",
+    });
+  });
 });
