@@ -150,7 +150,7 @@ app.use(cors(corsOptions));
 // General rate limiter: 100 requests per 15 minutes
 const generalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: NODE_ENV === "production" ? 100 : 1000,
+  max: NODE_ENV === "production" ? 1000 : 2000,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
