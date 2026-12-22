@@ -6,7 +6,6 @@ import Navbar from "../components/Navbar";
 import AnnouncementsBanner from "../components/AnnouncementsBanner";
 import SardAdminStagesPanel from "../components/SardAdminStagesPanel";
 import SardFinalLeaderboardPanel from "../components/SardFinalLeaderboardPanel";
-import SardResultManagementModal from "../components/SardResultManagementModal";
 
 export default function SuperAdminDashboard() {
   const navigate = useNavigate();
@@ -48,7 +47,6 @@ export default function SuperAdminDashboard() {
   const [lessonWatchTracker, setLessonWatchTracker] = useState([]);
   const [activeTab, setActiveTab] = useState("teachers");
   const [sardStudents, setSardStudents] = useState([]);
-  const [sardSearch, setSardSearch] = useState("");
   const [sardSettings, setSardSettings] = useState({
     maxScore: 100,
     hesitationPenalty: 0,
@@ -73,9 +71,7 @@ export default function SuperAdminDashboard() {
   ]);
   const [sardWalkInRegistration, setSardWalkInRegistration] = useState(null);
   const [sardWalkInLoading, setSardWalkInLoading] = useState(false);
-  const [sardSection, setSardSection] = useState("schedule");
-  const [sardLeaderboardView, setSardLeaderboardView] = useState("stage1");
-  const [editingSardResult, setEditingSardResult] = useState(null);
+  const [sardSection, setSardSection] = useState("leaderboard");
   const [sardSessions, setSardSessions] = useState([]);
   const [selectedSardSessionId, setSelectedSardSessionId] = useState("");
   const [sardAttendees, setSardAttendees] = useState([]);
@@ -118,7 +114,10 @@ export default function SuperAdminDashboard() {
     },
     {
       label: "المسابقات",
-      items: [{ key: "sard", label: "مسابقة السرد (جزء عمّ)", icon: "📖" }],
+      items: [
+        { key: "sard", label: "مسابقة السرد (جزء عمّ)", icon: "📖" },
+        { path: "/admin/camp", label: "كامب نص السنة", icon: "🏕️" },
+      ],
     },
     {
       label: "المحتوى والتحفيز",
@@ -414,31 +413,6 @@ export default function SuperAdminDashboard() {
     }
   };
 
-  const exportSardCsv = () => {
-    const header = ["Competition Code", "Student", "Parent Phone", "Talent", "Score", "Maximum"];
-    const rows = filteredSardStudents.map((student) => [
-      student.competitionCode,
-      `${student.firstName} ${student.lastName}`,
-      student.parentPhone || "",
-      student.talent || "",
-      student.latestEvaluation?.finalScore ?? "",
-      student.latestEvaluation?.maxScore ?? sardSettings.maxScore,
-    ]);
-    const csv = [header, ...rows]
-      .map((row) =>
-        row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(","),
-      )
-      .join("\r\n");
-    const url = URL.createObjectURL(
-      new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }),
-    );
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "juz-amma-sard-leaderboard.csv";
-    link.click();
-    URL.revokeObjectURL(url);
-  };
-
   const printQualifiedSardStudents = () => {
     setSardStatus("");
     setSardStatusIsError(false);
@@ -580,17 +554,6 @@ export default function SuperAdminDashboard() {
     popup.print();
   };
 
-  const filteredSardStudents = sardStudents.filter((student) =>
-    `${student.competitionCode} ${student.firstName} ${student.lastName}`
-      .toLowerCase()
-      .includes(sardSearch.trim().toLowerCase()),
-  ).sort(
-    (first, second) =>
-      (second.latestEvaluation?.finalScore || 0) /
-        (second.latestEvaluation?.maxScore || sardSettings.maxScore) -
-      (first.latestEvaluation?.finalScore || 0) /
-        (first.latestEvaluation?.maxScore || sardSettings.maxScore),
-  );
   const filteredSardAttendees = sardAttendees.filter((student) => {
     const matchesFilter =
       sardAttendeeFilter === "all" ||
@@ -2144,6 +2107,13 @@ export default function SuperAdminDashboard() {
                               {student.firstName} {student.lastName}
                               <button
                                 type="button"
+                                onClick={() => navigate("/admin/live-board")}
+                                className="rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-600 px-5 py-3 font-black text-white shadow-lg"
+                              >
+                                فتح شاشة العرض المباشر
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() =>
                                   removeSelectedParentChild(student._id)
                                 }
@@ -3420,7 +3390,6 @@ export default function SuperAdminDashboard() {
                   className="flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm"
                 >
                   {[
-                    ["schedule", "إدارة المواعيد والحجوزات"],
                     ["reception", "الاستقبال والبحث السريع"],
                     ["leaderboard", "لوحة الترتيب والنتائج"],
                     ["settings", "إعدادات التقييم والمراحل وبنك الأسئلة"],
@@ -3440,6 +3409,24 @@ export default function SuperAdminDashboard() {
                     </button>
                   ))}
                 </nav>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSardSection((current) =>
+                      current === "schedule" ? "leaderboard" : "schedule",
+                    )
+                  }
+                  aria-expanded={sardSection === "schedule"}
+                  className={`rounded-lg px-3 py-2 text-sm font-bold ${
+                    sardSection === "schedule"
+                      ? "bg-slate-700 text-white"
+                      : "border border-slate-300 text-slate-600"
+                  }`}
+                >
+                  {sardSection === "schedule"
+                    ? "إغلاق أرشيف المواعيد والحجوزات"
+                    : "أرشيف المواعيد والحجوزات"}
+                </button>
 
                 {sardStatus && (
                   <p
@@ -3997,126 +3984,14 @@ export default function SuperAdminDashboard() {
                   )}
                 </section>
 
-                <section hidden={sardSection !== "leaderboard"} className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-                  <div className="mb-5 flex flex-wrap gap-2">
-                    {[
-                      ["stage1", "نتائج المرحلة الأولى (السرد)"],
-                      ["final", "الترتيب النهائي والتكريم (المراحل المتقدمة)"],
-                    ].map(([view, label]) => (
-                      <button
-                        key={view}
-                        type="button"
-                        onClick={() => setSardLeaderboardView(view)}
-                        aria-pressed={sardLeaderboardView === view}
-                        className={`min-h-11 rounded-xl px-4 py-2 text-sm font-bold ${
-                          sardLeaderboardView === view
-                            ? "bg-emerald-700 text-white"
-                            : "border border-slate-200 text-slate-700"
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <div hidden={sardLeaderboardView !== "stage1"}>
-                  <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-                    <div>
-                      <h2 className="text-2xl font-bold text-slate-900">لوحة ترتيب المتسابقين</h2>
-                      <p className="mt-1 text-sm text-slate-500">{filteredSardStudents.length} متسابق</p>
-                    </div>
-                    <div className="flex flex-col gap-3 sm:flex-row">
-                      <input
-                        type="search"
-                        value={sardSearch}
-                        onChange={(event) => setSardSearch(event.target.value)}
-                        placeholder="ابحث بكود BDR-105 أو اسم الطالب"
-                        className="rounded-xl border border-slate-300 px-4 py-3 text-sm"
-                      />
-                      <button
-                        type="button"
-                        onClick={printQualifiedSardStudents}
-                        className="rounded-xl border border-emerald-700 px-4 py-3 text-sm font-bold text-emerald-800 hover:bg-emerald-50"
-                      >
-                        طباعة / تصدير المتأهلين للمرحلة التالية
-                      </button>
-                      <button type="button" onClick={exportSardCsv} className="rounded-xl border border-emerald-700 px-4 py-3 text-sm font-bold text-emerald-800 hover:bg-emerald-50">تصدير CSV</button>
-                      <button type="button" onClick={() => window.print()} className="rounded-xl border border-slate-300 px-4 py-3 text-sm font-bold hover:bg-slate-50">طباعة</button>
-                    </div>
-                  </div>
-                  {sardStatus && <p role={sardStatusIsError ? "alert" : "status"} aria-live={sardStatusIsError ? "assertive" : "polite"} className={`mb-4 rounded-xl p-3 text-sm font-semibold ${sardStatusIsError ? "border border-rose-200 bg-rose-50 text-rose-800" : "text-slate-600"}`}>{sardStatus}</p>}
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[900px] text-right text-sm">
-                      <thead className="bg-slate-50 text-slate-600">
-                        <tr>
-                          {["الكود", "اسم الطالب", "هاتف ولي الأمر", "الموهبة", "آخر نتيجة", "إدارة النتيجة"].map((heading) => (
-                            <th key={heading} className="px-4 py-3 font-bold">{heading}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {filteredSardStudents.map((student) => (
-                          <tr key={student._id}>
-                            <td className="px-4 py-3 font-extrabold text-emerald-800">{student.competitionCode}</td>
-                            <td className="px-4 py-3">{student.firstName} {student.lastName}</td>
-                            <td className="px-4 py-3" dir="ltr">{student.parentPhone || "—"}</td>
-                            <td className="px-4 py-3">{student.talent || "—"}</td>
-                            <td className="px-4 py-3 font-bold">
-                              {student.latestEvaluation?.completionStatus ===
-                                "incomplete" ||
-                              student.latestEvaluation?.finalScore == null ? (
-                                student.latestEvaluation ? (
-                                  <span className="inline-flex rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-950">
-                                    تقدير تشجيعي: {student.latestEvaluation.encouragementGrade || "غير مكتمل"}
-                                  </span>
-                                ) : (
-                                  "لم يُقيّم بعد"
-                                )
-                              ) : Number.isFinite(student.latestEvaluation.finalScore) &&
-                                Number.isFinite(student.latestEvaluation.maxScore) ? (
-                                `${student.latestEvaluation.finalScore} / ${student.latestEvaluation.maxScore}`
-                              ) : (
-                                "لم يُقيّم بعد"
-                              )}
-                            </td>
-                            <td className="px-4 py-3">
-                              <button
-                                type="button"
-                                onClick={() => setEditingSardResult(student)}
-                                className="rounded-lg bg-amber-100 px-3 py-2 text-xs font-extrabold text-amber-950"
-                              >
-                                إدارة النتيجة والتأهيل
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                        {!filteredSardStudents.length && (
-                          <tr><td colSpan="6" className="px-4 py-8 text-center text-slate-500">لا يوجد متسابقون مطابقون للبحث.</td></tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                  </div>
-                  <SardFinalLeaderboardPanel
-                    active={
-                      sardSection === "leaderboard" &&
-                      sardLeaderboardView === "final"
-                    }
-                    onResultsChanged={async () => {
-                      const { data } = await api.get("/admin/sard/leaderboard");
-                      setSardStudents(data.students || []);
-                    }}
-                  />
-                  {editingSardResult && (
-                    <SardResultManagementModal
-                      student={editingSardResult}
-                      onClose={() => setEditingSardResult(null)}
-                      onSaved={async () => {
-                        const { data } = await api.get("/admin/sard/leaderboard");
-                        setSardStudents(data.students || []);
-                      }}
-                    />
-                  )}
-                </section>
+                <SardFinalLeaderboardPanel
+                  active={sardSection === "leaderboard"}
+                  onPrintStage1Qualified={printQualifiedSardStudents}
+                  onResultsChanged={async () => {
+                    const { data } = await api.get("/admin/sard/leaderboard");
+                    setSardStudents(data.students || []);
+                  }}
+                />
 
                 {editingSardSession && (
                   <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">

@@ -15,6 +15,10 @@ import StudentLessons from "./pages/StudentLessons";
 import ParentDashboard from "./pages/ParentDashboard";
 import RewardsStore from "./pages/RewardsStore";
 import SardRegistrationPage from "./pages/SardRegistrationPage";
+import SardLiveBoard from "./pages/SardLiveBoard";
+import CampRegistrationPage from "./pages/CampRegistrationPage";
+import AdminCampPage from "./pages/AdminCampPage";
+import StudentCampPage from "./pages/StudentCampPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import "./index.css";
 
@@ -27,6 +31,7 @@ export default function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/sard-register" element={<SardRegistrationPage />} />
+        <Route path="/camp/register" element={<CampRegistrationPage />} />
         <Route
           path="/leaderboard"
           element={
@@ -44,8 +49,24 @@ export default function App() {
         <Route
           path="/admin"
           element={
-            <ProtectedRoute allowedRoles={["SuperAdmin"]}>
+            <ProtectedRoute allowedRoles={["SuperAdmin", "Admin"]}>
               <SuperAdminDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/live-board"
+          element={
+            <ProtectedRoute allowedRoles={["SuperAdmin", "Admin"]}>
+              <SardLiveBoard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/camp"
+          element={
+            <ProtectedRoute allowedRoles={["SuperAdmin", "Admin"]}>
+              <AdminCampPage />
             </ProtectedRoute>
           }
         />
@@ -110,6 +131,14 @@ export default function App() {
           element={
             <ProtectedRoute allowedRoles={["Student"]}>
               <StudentDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/student/camp"
+          element={
+            <ProtectedRoute allowedRoles={["Student"]}>
+              <StudentCampPage />
             </ProtectedRoute>
           }
         />

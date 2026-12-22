@@ -12,6 +12,7 @@ const SardCompetitionConfig = require("../src/models/sardCompetitionConfig.model
 const SardQuestion = require("../src/models/sardQuestion.model");
 const SardSession = require("../src/models/sardSession.model");
 const { cloudinaryPdfStorage } = require("../src/config/cloudinary");
+const { resolveAgeTrack } = require("../src/utils/ageTrack");
 
 let mongoServer;
 
@@ -60,6 +61,24 @@ const questionsForConfig = [
   },
   {
     stage: 3,
+    category: "meaning",
+    questionText: "ما معنى كلمة في الآية؟",
+    correctAnswer: "المعنى",
+  },
+  {
+    stage: 3,
+    category: "meaning",
+    questionText: "ما معنى الكلمة الثانية؟",
+    correctAnswer: "معنى آخر",
+  },
+  {
+    stage: 3,
+    category: "mutashabih",
+    questionText: "ما موضع المتشابه؟",
+    correctAnswer: "الإجابة",
+  },
+  {
+    stage: 3,
     category: "tafsir",
     questionText: "ما معنى الآية؟",
     correctAnswer: "التفسير",
@@ -89,6 +108,13 @@ afterAll(async () => {
 });
 
 describe("Sard multi-stage competition", () => {
+  it("resolves exact age-track boundaries", () => {
+    expect(resolveAgeTrack(9)).toBe("under10");
+    expect(resolveAgeTrack(10)).toBe("age10to20");
+    expect(resolveAgeTrack(20)).toBe("age10to20");
+    expect(resolveAgeTrack(21)).toBe("over20");
+  });
+
   it("uses a .pdf extension in Cloudinary raw-upload public IDs", () => {
     expect(cloudinaryPdfStorage.params.public_id({}, {})).toMatch(/\.pdf$/);
   });
@@ -116,7 +142,7 @@ describe("Sard multi-stage competition", () => {
       stage1PassScore: 500,
       stage2Enabled: true,
       stage3Enabled: true,
-      finalRankingMode: "stage2_plus_stage3",
+      finalRankingMode: "stage3_only",
     });
 
     const updated = await request(app)
@@ -125,7 +151,10 @@ describe("Sard multi-stage competition", () => {
       .send({
         stage2MeaningsCount: 2,
         stage2PassScore: 8,
-        stage3QuestionsCount: 2,
+        stage3QuestionsCount: 1,
+        stage3MeaningsCount: 1,
+        stage3MutashabihatCount: 1,
+        stage3TafsirCount: 1,
         honorsTopCount: 5,
       });
     expect(updated.status).toBe(200);
@@ -239,10 +268,44 @@ describe("Sard multi-stage competition", () => {
           questionsForConfig[3],
         ],
       });
-
     expect(response.status).toBe(201);
     expect(response.body).toMatchObject({ importedCount: 2, invalidCount: 1 });
     expect(await SardQuestion.countDocuments()).toBe(2);
+  });
+
+  it("filters all three age tracks and counts all-age questions in readiness", async () => {
+        const admin = await createUser("SuperAdmin");
+        await SardQuestion.insertMany([
+          ...["all", "under10", "age10to20", "over20"].map((ageGroup) => ({
+            stage: 3,
+            category: "meaning",
+            ageGroup,
+            questionText: `سؤال ${ageGroup}`,
+            correctAnswer: "إجابة",
+          })),
+        ]);
+        await SardQuestion.collection.insertOne({
+          stage: 3,
+          category: "meaning",
+          ageGroup: "over10",
+          questionText: "سؤال بمسار قديم",
+          correctAnswer: "إجابة",
+          isActive: true,
+        });
+
+        const filtered = await request(app)
+          .get("/api/sard/questions?stage=3&category=meaning&ageGroup=age10to20")
+          .set("Authorization", `Bearer ${tokenFor(admin)}`);
+        expect(filtered.status).toBe(200);
+        expect(filtered.body.questions).toHaveLength(2);
+        expect(filtered.body.questions.map((question) => question.ageGroup)).toEqual(
+          expect.arrayContaining(["age10to20", "over10"]),
+        );
+        expect(filtered.body.readiness).toMatchObject({
+          under10: { meaning: { active: 2, required: 5, ready: false } },
+          age10to20: { meaning: { active: 3, required: 5, ready: false } },
+          over20: { meaning: { active: 2, required: 5, ready: false } },
+        });
   });
 
   it("grades stages, filters bookings by eligibility, and ranks final honorees", async () => {
@@ -271,6 +334,12 @@ describe("Sard multi-stage competition", () => {
         stage2PointsPerMutashabih: 10,
         stage2PassScore: 8,
         stage3QuestionsCount: 2,
+        stage3MeaningsCount: 2,
+        stage3MutashabihatCount: 1,
+        stage3TafsirCount: 2,
+        stage3PointsPerMeaning: 2,
+        stage3PointsPerMutashabih: 3,
+        stage3PointsPerTafsir: 10,
         stage3PointsPerQuestion: 10,
         finalRankingMode: "stage2_plus_stage3",
         honorsTopCount: 1,
@@ -354,6 +423,8 @@ describe("Sard multi-stage competition", () => {
       .get("/api/sard/teacher/student-stage-profile/BDR-701")
       .set("Authorization", teacherToken);
     expect(profileStage3.body.eligibleNextStage).toBe(3);
+    expect(profileStage3.body.randomQuestions.meaning).toHaveLength(2);
+    expect(profileStage3.body.randomQuestions.mutashabih).toHaveLength(1);
     expect(profileStage3.body.randomQuestions.tafsir).toHaveLength(2);
     const stage3Booking = await request(app)
       .post("/api/sard/book-session")
@@ -371,11 +442,13 @@ describe("Sard multi-stage competition", () => {
       .send({
         studentId: first._id,
         stage: 3,
+        meaningResults: ["full", "full"],
+        mutashabihatResults: ["full"],
         tafsirResults: ["full", "half"],
       });
     expect(firstStage3.body.evaluation).toMatchObject({
-      finalScore: 15,
-      maxScore: 20,
+      finalScore: 22,
+      maxScore: 27,
       passed: true,
     });
     expect((await User.findById(first._id)).bookedSessionId).toBeNull();
@@ -395,6 +468,8 @@ describe("Sard multi-stage competition", () => {
       .send({
         studentId: second._id,
         stage: 3,
+        meaningResults: ["zero", "zero"],
+        mutashabihatResults: ["zero"],
         tafsirResults: ["full", "zero"],
       });
 
@@ -408,7 +483,7 @@ describe("Sard multi-stage competition", () => {
       rank: 1,
       isHonored: true,
       stage2Score: 11,
-      stage3Score: 15,
+      stage3Score: 22,
     });
     expect(leaderboard.body.students[1].isHonored).toBe(false);
   });
@@ -424,46 +499,59 @@ describe("Sard multi-stage competition", () => {
       competitionCode: "BDR-802",
       age: 10,
     });
+    const ageUnknown = await createUser("Student", {
+      competitionCode: "BDR-803",
+    });
     await Promise.all([
       createStage1Evaluation(junior, teacher, 90),
       createStage1Evaluation(senior, teacher, 90),
+      createStage1Evaluation(ageUnknown, teacher, 90),
     ]);
     const config = await SardCompetitionConfig.create({
       _id: "sard-competition",
-      stage2MeaningsCount: 2,
-      stage2MutashabihatCount: 2,
-      stage2PassScore: 10,
-      stage3QuestionsCount: 2,
+      stage2MeaningsCount: 20,
+      stage2MutashabihatCount: 5,
+      stage2PointsPerMeaning: 2,
+      stage2PointsPerMutashabih: 10,
+      stage2PassScore: 40,
+      stage3QuestionsCount: 1,
+      stage3MeaningsCount: 1,
+      stage3MutashabihatCount: 1,
+      stage3TafsirCount: 1,
     });
-    const bank = ["meaning", "mutashabih", "tafsir"].flatMap((category) => {
-      const stage = category === "tafsir" ? 3 : 2;
-      return [
-        {
-          stage,
-          category,
-          surah: "النبأ",
-          ageGroup: "under10",
-          questionText: `سؤال براعم ${category} 1`,
-          correctAnswer: "إجابة",
-        },
-        {
-          stage,
-          category,
-          surah: "سورة النازعات",
-          ageGroup: "under10",
-          questionText: `سؤال براعم ${category} 2`,
-          correctAnswer: "إجابة",
-        },
-        ...[1, 2].map((number) => ({
-          stage,
-          category,
-          surah: `سورة عامة ${number}`,
-          ageGroup: "over10",
-          questionText: `سؤال جزء عم ${category} ${number}`,
-          correctAnswer: "إجابة",
-        })),
-      ];
+    const makeQuestion = (stage, category, number, surah, ageGroup) => ({
+      stage,
+      category,
+      surah,
+      ageGroup,
+      questionText: `سؤال ${category} ${number}`,
+      correctAnswer: "إجابة",
     });
+    const bank = [
+      ...Array.from({ length: 20 }, (_, index) =>
+        makeQuestion(
+          2,
+          "meaning",
+          index + 1,
+          index % 2 ? "النازعات" : "النبأ",
+          "under10",
+        ),
+      ),
+      ...Array.from({ length: 20 }, (_, index) =>
+        makeQuestion(2, "meaning", index + 1, "سورة عامة", "age10to20"),
+      ),
+      ...Array.from({ length: 5 }, (_, index) =>
+        makeQuestion(2, "mutashabih", index + 1, "النبأ", "under10"),
+      ),
+      ...Array.from({ length: 5 }, (_, index) =>
+        makeQuestion(2, "mutashabih", index + 1, "سورة عامة", "age10to20"),
+      ),
+      ...["under10", "age10to20", "over20"].flatMap((ageGroup) =>
+        ["meaning", "mutashabih", "tafsir"].map((category, index) =>
+          makeQuestion(3, category, index + 1, "سورة عامة", ageGroup),
+        ),
+      ),
+    ];
     await SardQuestion.insertMany(bank);
 
     const profileFor = (code, query = "") =>
@@ -477,41 +565,193 @@ describe("Sard multi-stage competition", () => {
       isUnder10: true,
       syllabusLabel: expect.stringContaining("سورتا النبأ والنازعات"),
     });
-    expect(
-      [...juniorStage2.body.randomQuestions.meaning, ...juniorStage2.body.randomQuestions.mutashabih]
-        .every((question) => question.ageGroup === "under10"),
-    ).toBe(true);
+    expect(juniorStage2.body.randomQuestions.meaning).toHaveLength(20);
+    expect(juniorStage2.body.randomQuestions.mutashabih).toHaveLength(0);
+    expect(juniorStage2.body.randomQuestions.meaning.every(
+      (question) =>
+        question.ageGroup === "under10" &&
+        ["النبأ", "النازعات"].includes(question.surah),
+    )).toBe(true);
     expect(seniorStage2.body.isUnder10).toBe(false);
+    expect(seniorStage2.body.randomQuestions.meaning).toHaveLength(20);
+    expect(seniorStage2.body.randomQuestions.mutashabih).toHaveLength(5);
     expect(
-      [...seniorStage2.body.randomQuestions.meaning, ...seniorStage2.body.randomQuestions.mutashabih]
-        .every((question) => question.ageGroup === "over10"),
+      [
+        ...seniorStage2.body.randomQuestions.meaning,
+        ...seniorStage2.body.randomQuestions.mutashabih,
+      ].every((question) => question.ageGroup === "age10to20"),
     ).toBe(true);
 
-    await SardAdvancedEvaluation.insertMany(
-      [junior, senior].map((student) => ({
-        studentId: student._id,
+    const juniorEvaluation = await request(app)
+      .post("/api/sard/teacher/stage-evaluation")
+      .set("Authorization", teacherToken)
+      .send({
+        studentId: junior._id,
         stage: 2,
-        evaluatedBy: { teacherId: teacher._id, name: "Teacher Tester" },
-        breakdown: {},
-        finalScore: 20,
-        maxScore: 24,
-        passed: true,
-      })),
+        meaningResults: Array.from({ length: 20 }, (_, index) =>
+          index < 9 ? "full" : "zero",
+        ),
+        mutashabihatResults: [],
+      });
+    expect(juniorEvaluation.status).toBe(200);
+    expect(juniorEvaluation.body.evaluation).toMatchObject({
+      finalScore: 18,
+      maxScore: 40,
+      passed: true,
+    });
+
+    const ageUnknownEvaluation = await request(app)
+      .post("/api/sard/teacher/stage-evaluation")
+      .set("Authorization", teacherToken)
+      .send({
+        studentId: ageUnknown._id,
+        stage: 2,
+        ageTrack: "under10",
+        meaningResults: Array(20).fill("full"),
+        mutashabihatResults: [],
+      });
+    expect(ageUnknownEvaluation.status).toBe(200);
+    expect(ageUnknownEvaluation.body.evaluation).toMatchObject({
+      finalScore: 40,
+      maxScore: 40,
+      passed: true,
+    });
+
+    const incompleteSeniorEvaluation = await request(app)
+      .post("/api/sard/teacher/stage-evaluation")
+      .set("Authorization", teacherToken)
+      .send({
+        studentId: senior._id,
+        stage: 2,
+        meaningResults: Array(20).fill("full"),
+        mutashabihatResults: [],
+      });
+    expect(incompleteSeniorEvaluation.status).toBe(400);
+    expect(incompleteSeniorEvaluation.body.message).toBe(
+      "عدد إجابات المرحلة الثانية لا يطابق إعدادات المسابقة.",
     );
+
+    const seniorEvaluation = await request(app)
+      .post("/api/sard/teacher/stage-evaluation")
+      .set("Authorization", teacherToken)
+      .send({
+        studentId: senior._id,
+        stage: 2,
+        meaningResults: Array(20).fill("full"),
+        mutashabihatResults: Array(5).fill("full"),
+      });
+    expect(seniorEvaluation.status).toBe(200);
+    expect(seniorEvaluation.body.evaluation).toMatchObject({
+      maxScore: 90,
+      passed: true,
+    });
+    expect(seniorEvaluation.body.evaluation.breakdown.mutashabihatScores)
+      .toHaveLength(5);
+
     const juniorStage3 = await profileFor("BDR-801");
     const seniorStage3 = await profileFor("BDR-802");
     expect(juniorStage3.body.eligibleNextStage).toBe(3);
-    expect(juniorStage3.body.randomQuestions.tafsir.every(
-      (question) => question.ageGroup === "under10",
-    )).toBe(true);
-    expect(seniorStage3.body.randomQuestions.tafsir.every(
-      (question) => question.ageGroup === "over10",
-    )).toBe(true);
-    const manuallySwitched = await profileFor("BDR-801", "?ageTrack=over10");
+    for (const category of ["meaning", "mutashabih", "tafsir"]) {
+      expect(juniorStage3.body.randomQuestions[category]).toHaveLength(1);
+      expect(seniorStage3.body.randomQuestions[category]).toHaveLength(1);
+      expect(juniorStage3.body.randomQuestions[category][0].ageGroup).toBe(
+        "under10",
+      );
+      expect(seniorStage3.body.randomQuestions[category][0].ageGroup).toBe(
+        "age10to20",
+      );
+    }
+    const manuallySwitched = await profileFor("BDR-801", "?ageTrack=over20");
+    expect(manuallySwitched.body.ageTrack).toBe("over20");
     expect(manuallySwitched.body.isUnder10).toBe(false);
-    expect(manuallySwitched.body.randomQuestions.tafsir.every(
-      (question) => question.ageGroup === "over10",
-    )).toBe(true);
+    expect(manuallySwitched.body.randomQuestions.tafsir).toHaveLength(1);
+    await config.deleteOne();
+  });
+
+  it("ranks Stage 3-only honors independently within each age track", async () => {
+    const admin = await createUser("SuperAdmin");
+    const teacher = await createUser("Teacher");
+    const underHighStage2 = await createUser("Student", {
+      firstName: "Stage2",
+      competitionCode: "BDR-821",
+      age: 8,
+    });
+    const underHighStage3 = await createUser("Student", {
+      firstName: "Stage3",
+      competitionCode: "BDR-822",
+      age: 9,
+    });
+    const middle = await createUser("Student", {
+      firstName: "Middle",
+      competitionCode: "BDR-823",
+      age: 15,
+    });
+    const adult = await createUser("Student", {
+      firstName: "Adult",
+      competitionCode: "BDR-824",
+      age: 25,
+    });
+    const config = await SardCompetitionConfig.create({
+      _id: "sard-competition",
+      stage1MaxScore: 100,
+      stage1PassScore: 50,
+      stage2PassScore: 0,
+      finalRankingMode: "stage3_only",
+      honorsTopCount: 1,
+      stage3MeaningsCount: 1,
+      stage3MutashabihatCount: 1,
+      stage3TafsirCount: 1,
+      stage3PointsPerMeaning: 10,
+      stage3PointsPerMutashabih: 10,
+      stage3PointsPerTafsir: 10,
+    });
+    const students = [underHighStage2, underHighStage3, middle, adult];
+    await Promise.all(
+      students.map((student) => createStage1Evaluation(student, teacher, 90)),
+    );
+    for (const [index, student] of students.entries()) {
+      await SardAdvancedEvaluation.create({
+        studentId: student._id,
+        stage: 2,
+        evaluatedBy: { teacherId: teacher._id, name: "Teacher Tester" },
+        finalScore: index === 0 ? 100 : 0,
+        maxScore: 100,
+        passed: true,
+      });
+      await SardAdvancedEvaluation.create({
+        studentId: student._id,
+        stage: 3,
+        ageTrack: index < 2 ? "under10" : index === 2 ? "age10to20" : "over20",
+        evaluatedBy: { teacherId: teacher._id, name: "Teacher Tester" },
+        finalScore: [20, 30, 25, 15][index],
+        maxScore: 30,
+        passed: true,
+      });
+    }
+
+    const response = await request(app).get("/api/sard/final-leaderboard");
+    expect(response.status).toBe(200);
+    const under10 = response.body.students.filter(
+      (student) => student.ageTrack === "under10",
+    );
+    expect(under10.map((student) => student.competitionCode)).toEqual([
+      "BDR-822",
+      "BDR-821",
+    ]);
+    expect(under10.map((student) => student.totalScore)).toEqual([30, 20]);
+    expect(under10.map((student) => student.rank)).toEqual([1, 2]);
+    expect(
+      response.body.students
+        .filter((student) => student.ageTrack !== "under10")
+        .map((student) => student.rank),
+    ).toEqual([1, 1]);
+
+    const board = await request(app)
+      .get("/api/sard/admin/live-board")
+      .set("Authorization", `Bearer ${tokenFor(admin)}`);
+    expect(board.status).toBe(200);
+    expect(board.body.contestants).toHaveLength(4);
+    expect(board.body.contestants.map((student) => student.rank)).toContain(1);
     await config.deleteOne();
   });
 
@@ -566,6 +806,98 @@ describe("Sard multi-stage competition", () => {
       reason: "إعادة تسميع أمام اللجنة",
       active: true,
     });
+  });
+
+  it("reports Stage 3-qualified and tested states for the admin results filters", async () => {
+    const admin = await createUser("SuperAdmin");
+    const teacher = await createUser("Teacher");
+    const qualified = await createUser("Student", {
+      competitionCode: "BDR-910",
+    });
+    const tested = await createUser("Student", {
+      competitionCode: "BDR-911",
+    });
+    const manuallyQualified = await createUser("Student", {
+      competitionCode: "BDR-912",
+    });
+    const config = await SardCompetitionConfig.create({
+      _id: "sard-competition",
+      stage1MaxScore: 100,
+      stage1PassScore: 50,
+      manualQualifications: [
+        {
+          studentId: manuallyQualified._id,
+          qualifiedStage: 3,
+          reason: "قرار اللجنة",
+        },
+      ],
+    });
+    await Promise.all([
+      createStage1Evaluation(qualified, teacher, 90),
+      createStage1Evaluation(tested, teacher, 90),
+    ]);
+    const stage2Evaluation = (studentId) =>
+      SardAdvancedEvaluation.create({
+        studentId,
+        stage: 2,
+        evaluatedBy: { teacherId: teacher._id, name: "Teacher Tester" },
+        finalScore: 18,
+        maxScore: 20,
+        passed: true,
+      });
+    await Promise.all([
+      stage2Evaluation(qualified._id),
+      stage2Evaluation(tested._id),
+      SardAdvancedEvaluation.create({
+        studentId: tested._id,
+        stage: 3,
+        evaluatedBy: { teacherId: teacher._id, name: "Teacher Tester" },
+        finalScore: 8,
+        maxScore: 10,
+        passed: true,
+      }),
+    ]);
+
+    const response = await request(app)
+      .get("/api/admin/sard/leaderboard")
+      .set("Authorization", `Bearer ${tokenFor(admin)}`);
+    expect(response.status).toBe(200);
+    const resultsByCode = new Map(
+      response.body.students.map((student) => [
+        student.competitionCode,
+        student,
+      ]),
+    );
+    expect(resultsByCode.get("BDR-910")).toMatchObject({
+      eligibleNextStage: 3,
+      manualQualifications: [],
+      stage1: { finalScore: 90, maxScore: 100, passed: true },
+      stage2: { finalScore: 18, maxScore: 20, passed: true },
+      stage3: null,
+      stageProgress: {
+        stage3Qualified: true,
+        stage3: { evaluated: false },
+      },
+    });
+    expect(resultsByCode.get("BDR-911")).toMatchObject({
+      eligibleNextStage: "completed",
+      stage3: { finalScore: 8, maxScore: 10, passed: true },
+      stageProgress: {
+        stage3Qualified: true,
+        stage3: { evaluated: true, finalScore: 8 },
+      },
+    });
+    expect(resultsByCode.get("BDR-912")).toMatchObject({
+      eligibleNextStage: 3,
+      manualQualifications: [
+        expect.objectContaining({
+          qualifiedStage: 3,
+          reason: "قرار اللجنة",
+        }),
+      ],
+      stageProgress: { stage3Qualified: true },
+    });
+    await config.deleteOne();
   });
 
   it("converts an incomplete Stage 1 evaluation without overwriting its encouragement history", async () => {

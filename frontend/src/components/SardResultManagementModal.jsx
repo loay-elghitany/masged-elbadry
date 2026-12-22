@@ -65,6 +65,42 @@ export default function SardResultManagementModal({ student, onClose, onSaved })
       ),
     );
 
+  const stageMaximum = (stage, result) => {
+    if (Number.isFinite(result.maxScore)) return result.maxScore;
+    if (stage === "1") return profile?.config?.stage1MaxScore;
+    if (stage === "2") {
+      return (
+        profile?.config?.stage2MeaningsCount *
+          profile?.config?.stage2PointsPerMeaning +
+        profile?.config?.stage2MutashabihatCount *
+          profile?.config?.stage2PointsPerMutashabih
+      );
+    }
+    return (
+      (profile?.config?.stage3MeaningsCount || 0) *
+        (profile?.config?.stage3PointsPerMeaning || 0) +
+      (profile?.config?.stage3MutashabihatCount || 0) *
+        (profile?.config?.stage3PointsPerMutashabih || 0) +
+      (profile?.config?.stage3TafsirCount ??
+        profile?.config?.stage3QuestionsCount) *
+        (profile?.config?.stage3PointsPerTafsir ??
+          profile?.config?.stage3PointsPerQuestion)
+    );
+  };
+
+  const hasScoreAboveMaximum = stages.some(([stage]) => {
+    const result = profile?.stageProgress[`stage${stage}`];
+    const maximum = result && stageMaximum(stage, result);
+    return (
+      scores[stage] !== "" &&
+      scores[stage] !== null &&
+      scores[stage] !== undefined &&
+      Number.isFinite(Number(scores[stage])) &&
+      Number.isFinite(maximum) &&
+      Number(scores[stage]) > maximum
+    );
+  });
+
   const saveScores = async () => {
     if (!profile) return;
     const changedScores = {};
@@ -162,6 +198,20 @@ export default function SardResultManagementModal({ student, onClose, onSaved })
           <p role="status">جارٍ تحميل النتائج...</p>
         ) : profile ? (
           <>
+            {profile.manualQualifications?.some(
+              (qualification) => qualification.qualifiedStage === 2,
+            ) && (
+              <span className="inline-flex rounded-full bg-amber-100 px-3 py-1.5 text-sm font-extrabold text-amber-950">
+                مؤهل يدوياً للمرحلة الثانية
+              </span>
+            )}
+            {profile.manualQualifications?.some(
+              (qualification) => qualification.qualifiedStage === 3,
+            ) && (
+              <span className="mr-2 inline-flex rounded-full bg-amber-100 px-3 py-1.5 text-sm font-extrabold text-amber-950">
+                مؤهل يدوياً للمرحلة الثالثة
+              </span>
+            )}
             <div className="grid gap-3 sm:grid-cols-3">
               {stages.map(([stage, label]) => {
                 const result = profile.stageProgress[`stage${stage}`];
@@ -205,6 +255,15 @@ export default function SardResultManagementModal({ student, onClose, onSaved })
                       }
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 disabled:bg-slate-100"
                     />
+                    {scores[stage] !== "" &&
+                      scores[stage] !== null &&
+                      scores[stage] !== undefined &&
+                      Number.isFinite(Number(scores[stage])) &&
+                      Number(scores[stage]) > stageMaximum(stage, result) && (
+                        <p role="alert" className="text-xs font-extrabold text-rose-700">
+                          النتيجة تتجاوز الحد الأقصى للمرحلة ({stageMaximum(stage, result)}).
+                        </p>
+                      )}
                   </label>
                 );
               })}
@@ -242,7 +301,7 @@ export default function SardResultManagementModal({ student, onClose, onSaved })
             <button
               type="button"
               onClick={saveScores}
-              disabled={saving}
+              disabled={saving || hasScoreAboveMaximum}
               className="min-h-12 w-full rounded-xl bg-sky-800 px-4 py-3 font-extrabold text-white disabled:opacity-50"
             >
               {saving ? "جارٍ الحفظ..." : "حفظ تعديلات النتائج"}

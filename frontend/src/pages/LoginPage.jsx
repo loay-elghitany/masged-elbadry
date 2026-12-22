@@ -29,6 +29,7 @@ export default function LoginPage() {
       // Navigate based on role
       const roleRoutes = {
         SuperAdmin: "/admin",
+        Admin: "/admin",
         Teacher: "/teacher",
         Student: "/student",
         Parent: "/parent",

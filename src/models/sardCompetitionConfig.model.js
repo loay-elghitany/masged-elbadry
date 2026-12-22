@@ -34,6 +34,12 @@ const SardCompetitionConfigSchema = new Schema(
       type: String,
       default: "حقيبة المرحلة الثالثة: التفسير ومعاني آيات جزء عمّ",
     },
+    stage3MeaningsCount: { type: Number, default: 5, min: 1 },
+    stage3PointsPerMeaning: { type: Number, default: 10, min: 0 },
+    stage3MutashabihatCount: { type: Number, default: 2, min: 1 },
+    stage3PointsPerMutashabih: { type: Number, default: 10, min: 0 },
+    stage3TafsirCount: { type: Number, default: 5, min: 1 },
+    stage3PointsPerTafsir: { type: Number, default: 10, min: 0 },
     stage3QuestionsCount: { type: Number, default: 5, min: 1 },
     stage3PointsPerQuestion: { type: Number, default: 10, min: 0 },
     stage3PassScore: { type: Number, default: 0, min: 0 },
@@ -55,8 +61,8 @@ const SardCompetitionConfigSchema = new Schema(
     ],
     finalRankingMode: {
       type: String,
-      enum: ["stage2_plus_stage3", "all_stages"],
-      default: "stage2_plus_stage3",
+      enum: ["stage3_only", "stage2_plus_stage3", "all_stages"],
+      default: "stage3_only",
     },
     honorsTopCount: { type: Number, default: 30, min: 1 },
     ceremonyNote: {

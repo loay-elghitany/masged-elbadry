@@ -22,6 +22,7 @@ const {
   submitStageEvaluation,
   overrideStudentResult,
   getPublicFinalLeaderboard,
+  getAdminLiveBoard,
 } = require("../controllers/sardCompetition.controller");
 const {
   competitionConfigSchema,
@@ -137,6 +138,12 @@ router.put(
   overrideStudentResult,
 );
 router.get("/final-leaderboard", getPublicFinalLeaderboard);
+router.get(
+  "/admin/live-board",
+  authMiddleware,
+  roleMiddleware("SuperAdmin", "Admin"),
+  getAdminLiveBoard,
+);
 
 const studentIdParams = Joi.object({
   studentId: Joi.string().pattern(/^[a-fA-F0-9]{24}$/).required(),

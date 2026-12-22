@@ -89,6 +89,129 @@ const getVideoStatusBadge = (progress) => {
   };
 };
 
+const getStage2MutashabihatCount = (profile) =>
+  profile?.ageTrack === "under10"
+    ? 0
+    : profile?.config?.stage2MutashabihatCount || 0;
+const getStage3SectionCount = (profile, category) =>
+  category === "meaning"
+    ? profile?.config?.stage3MeaningsCount ?? 0
+    : category === "mutashabih"
+      ? profile?.config?.stage3MutashabihatCount ?? 0
+      : profile?.config?.stage3TafsirCount ??
+        profile?.config?.stage3QuestionsCount ??
+        0;
+const ageTrackLabels = {
+  under10: "البراعم (أقل من 10 سنوات)",
+  age10to20: "الناشئة والشباب (من 10 إلى 20 سنة)",
+  over20: "الكبار (فوق 20 سنة)",
+};
+
+function StageQuestionsSection({
+  title,
+  category,
+  questions,
+  results,
+  score,
+  maxScore,
+  onSelect,
+  onRedraw,
+  redrawingQuestion,
+}) {
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-xl font-black text-emerald-950">{title}</h3>
+        <p className="text-sm font-extrabold text-emerald-800" aria-live="polite">
+          درجة القسم: {score} / {maxScore}
+        </p>
+      </div>
+      {questions.map((question, index) => (
+        <article
+          key={question._id}
+          className="rounded-2xl border border-slate-200 p-4"
+        >
+          <p className="text-lg font-bold">
+            {index + 1}.{" "}
+            {question.surah || question.surahName
+              ? `${question.surah || question.surahName} — `
+              : ""}
+            {question.questionText}
+          </p>
+          <p className="mt-3 rounded-xl bg-emerald-50 p-3 font-extrabold text-emerald-900">
+            الإجابة النموذجية: {question.correctAnswer}
+          </p>
+          {question.options?.length > 0 && (
+            <p className="mt-2 text-sm text-slate-600">
+              الخيارات: {question.options.join(" — ")}
+            </p>
+          )}
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            {[
+              ["full", "كامل"],
+              ["half", "نصف الدرجة"],
+              ["zero", "صفر"],
+            ].map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={results[index] === value}
+                onClick={() => onSelect(index, value)}
+                className={`min-h-14 rounded-xl text-base font-extrabold ${
+                  results[index] === value
+                    ? value === "full"
+                      ? "bg-emerald-700 text-white"
+                      : value === "half"
+                        ? "bg-amber-500 text-white"
+                        : "bg-rose-700 text-white"
+                    : "border border-slate-300 bg-white"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            disabled={Boolean(redrawingQuestion)}
+            onClick={() => onRedraw(category, index)}
+            className="mt-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold disabled:opacity-50"
+          >
+            {redrawingQuestion === `${category}-${index}`
+              ? "جارٍ التغيير..."
+              : "إعادة سحب هذا السؤال"}
+          </button>
+        </article>
+      ))}
+    </section>
+  );
+}
+const SARD_STAGE_DRAFT_PREFIX = "sard-stage-evaluation-draft:";
+
+const getSardStageDraftKey = (studentCode, stage) =>
+  `${SARD_STAGE_DRAFT_PREFIX}${studentCode}:${stage}`;
+
+const restoreSardStageDraft = (profile, studentCode) => {
+  const stage = Number(profile.eligibleNextStage);
+  if (![2, 3].includes(stage)) return null;
+  const rawDraft = localStorage.getItem(getSardStageDraftKey(studentCode, stage));
+  if (!rawDraft) return null;
+
+  const draft = JSON.parse(rawDraft);
+  if (
+    draft.studentCode !== studentCode ||
+    draft.stage !== stage ||
+    !draft.stageProfile?.randomQuestions ||
+    !Array.isArray(draft.meaningResults) ||
+    !Array.isArray(draft.mutashabihatResults) ||
+    !Array.isArray(draft.tafsirResults) ||
+    typeof draft.stageTeacherNote !== "string"
+  ) {
+    return null;
+  }
+  return draft;
+};
+
 export default function TeacherDashboard() {
   const [user, setUser] = useState(null);
   const [students, setStudents] = useState([]);
@@ -146,6 +269,8 @@ export default function TeacherDashboard() {
   const [tafsirResults, setTafsirResults] = useState([]);
   const [redrawingQuestion, setRedrawingQuestion] = useState("");
   const [stageTeacherNote, setStageTeacherNote] = useState("");
+  const [restoredStageDraft, setRestoredStageDraft] = useState(false);
+  const [showStage3Confirmation, setShowStage3Confirmation] = useState(false);
   const [sardLoading, setSardLoading] = useState(false);
   const [sardSaving, setSardSaving] = useState(false);
   const [sardError, setSardError] = useState("");
@@ -177,13 +302,35 @@ export default function TeacherDashboard() {
     if (!stageProfile?.student?.competitionCode) return;
     setSardError("");
     try {
+      localStorage.removeItem(
+        getSardStageDraftKey(
+          stageProfile.student.competitionCode,
+          stageProfile.eligibleNextStage,
+        ),
+      );
+    } catch {
+      setSardError("تعذر تحديث مسودة التقييم المحفوظة.");
+      return;
+    }
+    setRestoredStageDraft(false);
+    try {
       const data = await getStageProfile(ageTrack ? { ageTrack } : {});
       setStageProfile(data);
-      setMeaningResults(Array(data.config.stage2MeaningsCount).fill(null));
-      setMutashabihatResults(
-        Array(data.config.stage2MutashabihatCount).fill(null),
+      setMeaningResults(
+        Array(
+          data.eligibleNextStage === 3
+            ? data.config.stage3MeaningsCount
+            : data.config.stage2MeaningsCount,
+        ).fill(null),
       );
-      setTafsirResults(Array(data.config.stage3QuestionsCount).fill(null));
+      setMutashabihatResults(
+        Array(
+          data.eligibleNextStage === 3
+            ? data.config.stage3MutashabihatCount
+            : getStage2MutashabihatCount(data),
+        ).fill(null),
+      );
+      setTafsirResults(Array(getStage3SectionCount(data, "tafsir")).fill(null));
     } catch (error) {
       setSardError(getApiErrorMessage(error, "تعذر تغيير الأسئلة العشوائية."));
     }
@@ -238,8 +385,12 @@ export default function TeacherDashboard() {
     }
   };
 
-  const submitStageEvaluation = async () => {
+  const submitStageEvaluation = async (confirmed = false) => {
     if (!stageProfile || ![2, 3].includes(stageProfile.eligibleNextStage)) {
+      return;
+    }
+    if (stageProfile.eligibleNextStage === 3 && !confirmed) {
+      setShowStage3Confirmation(true);
       return;
     }
     setSardError("");
@@ -252,17 +403,74 @@ export default function TeacherDashboard() {
         stage,
         teacherNote: stageTeacherNote,
         ...(stage === 2
-          ? { meaningResults, mutashabihatResults }
-          : { tafsirResults }),
+          ? {
+              ageTrack: stageProfile.ageTrack,
+              meaningResults: meaningResults.slice(
+                0,
+                stage2Questions.meaning?.length || 0,
+              ),
+              mutashabihatResults: mutashabihatResults.slice(
+                0,
+                stage2Questions.mutashabih?.length || 0,
+              ),
+            }
+          : {
+              ageTrack: stageProfile.ageTrack,
+              meaningResults,
+              mutashabihatResults,
+              tafsirResults,
+            }),
       };
-      await api.post("/sard/teacher/stage-evaluation", payload);
+      const response = await api.post("/sard/teacher/stage-evaluation", payload);
+      if ([200, 201].includes(response?.status)) {
+        try {
+          localStorage.removeItem(
+            getSardStageDraftKey(
+              stageProfile.student.competitionCode,
+              stage,
+            ),
+          );
+        } catch {
+          setSardError("تم اعتماد النتيجة، لكن تعذر مسح المسودة المحفوظة.");
+        }
+        setRestoredStageDraft(false);
+        setMeaningResults(
+          Array(
+            stage === 3
+              ? stageProfile.config.stage3MeaningsCount
+              : stageProfile.config.stage2MeaningsCount,
+          ).fill(null),
+        );
+        setMutashabihatResults(
+          Array(
+            stage === 3
+              ? stageProfile.config.stage3MutashabihatCount
+              : getStage2MutashabihatCount(stageProfile),
+          ).fill(null),
+        );
+        setTafsirResults(
+          Array(getStage3SectionCount(stageProfile, "tafsir")).fill(null),
+        );
+        setStageTeacherNote("");
+      }
+      setShowStage3Confirmation(false);
       const data = await getStageProfile({ ageTrack: stageProfile.ageTrack });
       setStageProfile(data);
-      setMeaningResults(Array(data.config.stage2MeaningsCount).fill(null));
-      setMutashabihatResults(
-        Array(data.config.stage2MutashabihatCount).fill(null),
+      setMeaningResults(
+        Array(
+          data.eligibleNextStage === 3
+            ? data.config.stage3MeaningsCount
+            : data.config.stage2MeaningsCount,
+        ).fill(null),
       );
-      setTafsirResults(Array(data.config.stage3QuestionsCount).fill(null));
+      setMutashabihatResults(
+        Array(
+          data.eligibleNextStage === 3
+            ? data.config.stage3MutashabihatCount
+            : getStage2MutashabihatCount(data),
+        ).fill(null),
+      );
+      setTafsirResults(Array(getStage3SectionCount(data, "tafsir")).fill(null));
       setStageTeacherNote("");
       setSardMessage(
         stage === 2
@@ -344,6 +552,25 @@ export default function TeacherDashboard() {
   }, [sardMode]);
 
   useEffect(() => {
+    if (!sardMode || sardCode.trim()) return;
+    const drafts = [];
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (!key?.startsWith(SARD_STAGE_DRAFT_PREFIX)) continue;
+      try {
+        const draft = JSON.parse(localStorage.getItem(key));
+        if (draft?.studentCode && [2, 3].includes(draft.stage)) {
+          drafts.push(draft);
+        }
+      } catch {
+        setSardError("تعذر قراءة إحدى مسودات التقييم المحفوظة.");
+      }
+    }
+    drafts.sort((first, second) => (second.savedAt || 0) - (first.savedAt || 0));
+    if (drafts[0]) setSardCode(drafts[0].studentCode);
+  }, [sardMode, sardCode]);
+
+  useEffect(() => {
     if (!sardMode || !/^BDR-\d+$/i.test(sardCode.trim())) {
       setStageProfile(null);
       setStageProfileLoading(false);
@@ -361,16 +588,54 @@ export default function TeacherDashboard() {
           )}`,
         );
         if (!active) return;
-        setStageProfile(data);
+        const normalizedCode = sardCode.trim().toUpperCase();
+        let draft;
+        try {
+          draft = restoreSardStageDraft(data, normalizedCode);
+        } catch {
+          setSardError("تعذر استعادة مسودة التقييم المحفوظة.");
+        }
+        const restoredProfile = draft
+          ? {
+              ...data,
+              ...draft.stageProfile,
+              student: data.student,
+              config: data.config,
+              stageProgress: data.stageProgress,
+              eligibleNextStage: data.eligibleNextStage,
+              ageTrack: draft.ageTrack || draft.stageProfile.ageTrack,
+              isUnder10:
+                (draft.ageTrack || draft.stageProfile.ageTrack) === "under10",
+            }
+          : data;
+        const stage = Number(data.eligibleNextStage);
+        setStageProfile(restoredProfile);
         setSardStudentId(data.student._id);
         setMeaningResults(
-          Array(data.config.stage2MeaningsCount).fill(null),
+          draft
+            ? draft.meaningResults
+            : Array(
+                stage === 3
+                  ? data.config.stage3MeaningsCount
+                  : data.config.stage2MeaningsCount,
+              ).fill(null),
         );
         setMutashabihatResults(
-          Array(data.config.stage2MutashabihatCount).fill(null),
+          draft
+            ? draft.mutashabihatResults
+            : Array(
+                stage === 3
+                  ? data.config.stage3MutashabihatCount
+                  : getStage2MutashabihatCount(data),
+              ).fill(null),
         );
-        setTafsirResults(Array(data.config.stage3QuestionsCount).fill(null));
-        setStageTeacherNote("");
+        setTafsirResults(
+          draft?.stage === 3
+            ? draft.tafsirResults
+            : Array(getStage3SectionCount(data, "tafsir")).fill(null),
+        );
+        setStageTeacherNote(draft?.stageTeacherNote || "");
+        setRestoredStageDraft(Boolean(draft));
       } catch (error) {
         if (active) {
           setStageProfile(null);
@@ -831,11 +1096,23 @@ export default function TeacherDashboard() {
     (student) => student._id === sardStudentId,
   );
   const stage2Questions = stageProfile?.randomQuestions || {};
-  const stage2MaxScore =
+  const stage2MutashabihatCount =
+    getStage2MutashabihatCount(stageProfile);
+  const stage2ConfiguredMaxScore =
     (stageProfile?.config?.stage2MeaningsCount || 0) *
       (stageProfile?.config?.stage2PointsPerMeaning || 0) +
     (stageProfile?.config?.stage2MutashabihatCount || 0) *
       (stageProfile?.config?.stage2PointsPerMutashabih || 0);
+  const stage2MaxScore =
+    (stageProfile?.config?.stage2MeaningsCount || 0) *
+      (stageProfile?.config?.stage2PointsPerMeaning || 0) +
+    stage2MutashabihatCount *
+      (stageProfile?.config?.stage2PointsPerMutashabih || 0);
+  const stage2PassScore =
+    stage2ConfiguredMaxScore > 0
+      ? ((stageProfile?.config?.stage2PassScore || 0) * stage2MaxScore) /
+        stage2ConfiguredMaxScore
+      : stageProfile?.config?.stage2PassScore || 0;
   const stage2LiveScore =
     meaningResults.reduce(
       (total, result) =>
@@ -858,24 +1135,149 @@ export default function TeacherDashboard() {
       0,
     );
   const stage3MaxScore =
-    (stageProfile?.config?.stage3QuestionsCount || 0) *
-    (stageProfile?.config?.stage3PointsPerQuestion || 0);
-  const stage3LiveScore = tafsirResults.reduce(
-    (total, result) =>
-      total +
-      (result === "full"
-        ? stageProfile?.config?.stage3PointsPerQuestion || 0
-        : result === "half"
-          ? (stageProfile?.config?.stage3PointsPerQuestion || 0) / 2
-          : 0),
-    0,
-  );
-  const stage2PassScore = stageProfile?.config?.stage2PassScore || 0;
+    getStage3SectionCount(stageProfile, "meaning") *
+      (stageProfile?.config?.stage3PointsPerMeaning ?? 0) +
+    getStage3SectionCount(stageProfile, "mutashabih") *
+      (stageProfile?.config?.stage3PointsPerMutashabih ?? 0) +
+    getStage3SectionCount(stageProfile, "tafsir") *
+      (stageProfile?.config?.stage3PointsPerTafsir ??
+        stageProfile?.config?.stage3PointsPerQuestion ??
+        0);
+  const stage3ConfiguredQuestionCount =
+    getStage3SectionCount(stageProfile, "meaning") +
+    getStage3SectionCount(stageProfile, "mutashabih") +
+    getStage3SectionCount(stageProfile, "tafsir");
+  const scoreResults = (results, points) =>
+    results.reduce(
+      (total, result) =>
+        total +
+        (result === "full"
+          ? points
+          : result === "half"
+            ? points / 2
+            : 0),
+      0,
+    );
+  const stage3LiveScore =
+    scoreResults(meaningResults, stageProfile?.config?.stage3PointsPerMeaning ?? 0) +
+    scoreResults(
+      mutashabihatResults,
+      stageProfile?.config?.stage3PointsPerMutashabih ?? 0,
+    ) +
+    scoreResults(
+      tafsirResults,
+      stageProfile?.config?.stage3PointsPerTafsir ??
+        stageProfile?.config?.stage3PointsPerQuestion ??
+        0,
+    );
   const stage3PassScore = stageProfile?.config?.stage3PassScore || 0;
+  const stage3EvaluatedQuestionCount = [
+    ...meaningResults,
+    ...mutashabihatResults,
+    ...tafsirResults,
+  ].filter((result) => result !== null && result !== undefined).length;
+  const hasScoredStageAnswers =
+    stageProfile?.eligibleNextStage === 2
+      ? [...meaningResults, ...mutashabihatResults].some(
+          (result) => result !== null && result !== undefined,
+        )
+      : stageProfile?.eligibleNextStage === 3
+        ? [...meaningResults, ...mutashabihatResults, ...tafsirResults].some(
+            (result) => result !== null && result !== undefined,
+          )
+        : false;
+  const hasUnsavedStageDraft =
+    hasScoredStageAnswers || Boolean(stageTeacherNote.trim());
   const hasSardCode = /^BDR-\d+$/i.test(sardCode.trim());
   const showStage1Form =
     !hasSardCode ||
     (!stageProfileLoading && stageProfile?.eligibleNextStage === 1);
+
+  useEffect(() => {
+    const stage = Number(stageProfile?.eligibleNextStage);
+    const studentCode = stageProfile?.student?.competitionCode;
+    if (
+      !sardMode ||
+      !studentCode ||
+      studentCode !== sardCode.trim().toUpperCase() ||
+      ![2, 3].includes(stage)
+    ) {
+      return;
+    }
+
+    const draft = {
+      studentCode,
+      stage,
+      stageProfile: {
+        randomQuestions: stageProfile.randomQuestions,
+      },
+      meaningResults,
+      mutashabihatResults,
+      tafsirResults,
+      stageTeacherNote,
+      ageTrack: stageProfile.ageTrack,
+      savedAt: Date.now(),
+    };
+    if (hasScoredStageAnswers || stageTeacherNote.trim() || restoredStageDraft) {
+      try {
+        localStorage.setItem(
+          getSardStageDraftKey(studentCode, stage),
+          JSON.stringify(draft),
+        );
+      } catch {
+        setSardError("تعذر حفظ مسودة التقييم في هذا المتصفح.");
+      }
+    }
+  }, [
+    sardMode,
+    sardCode,
+    stageProfile,
+    meaningResults,
+    mutashabihatResults,
+    tafsirResults,
+    stageTeacherNote,
+    hasScoredStageAnswers,
+    restoredStageDraft,
+  ]);
+
+  useEffect(() => {
+    if (!hasUnsavedStageDraft) return undefined;
+    const warnBeforeUnload = (event) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
+  }, [hasUnsavedStageDraft]);
+
+  const clearStageEvaluationDraft = () => {
+    const stage = Number(stageProfile?.eligibleNextStage);
+    const studentCode = stageProfile?.student?.competitionCode;
+    if (!studentCode || ![2, 3].includes(stage)) return;
+    try {
+      localStorage.removeItem(getSardStageDraftKey(studentCode, stage));
+    } catch {
+      setSardError("تعذر مسح مسودة التقييم المحفوظة.");
+      return;
+    }
+    setMeaningResults(
+      Array(
+        stage === 3
+          ? stageProfile.config.stage3MeaningsCount
+          : stageProfile.config.stage2MeaningsCount,
+      ).fill(null),
+    );
+    setMutashabihatResults(
+      Array(
+        stage === 3
+          ? stageProfile.config.stage3MutashabihatCount
+          : getStage2MutashabihatCount(stageProfile),
+      ).fill(null),
+    );
+    setTafsirResults(Array(getStage3SectionCount(stageProfile, "tafsir")).fill(null));
+    setStageTeacherNote("");
+    setRestoredStageDraft(false);
+  };
 
   const updateSardCount = (field, amount) => {
     const typeByCount = {
@@ -968,11 +1370,23 @@ export default function TeacherDashboard() {
             )}`,
           );
           setStageProfile(data);
-          setMeaningResults(Array(data.config.stage2MeaningsCount).fill(null));
-          setMutashabihatResults(
-            Array(data.config.stage2MutashabihatCount).fill(null),
+          setMeaningResults(
+            Array(
+              data.eligibleNextStage === 3
+                ? data.config.stage3MeaningsCount
+                : data.config.stage2MeaningsCount,
+            ).fill(null),
           );
-          setTafsirResults(Array(data.config.stage3QuestionsCount).fill(null));
+          setMutashabihatResults(
+            Array(
+              data.eligibleNextStage === 3
+                ? data.config.stage3MutashabihatCount
+                : getStage2MutashabihatCount(data),
+            ).fill(null),
+          );
+          setTafsirResults(
+            Array(getStage3SectionCount(data, "tafsir")).fill(null),
+          );
         } catch (refreshError) {
           setSardError(
             getApiErrorMessage(
@@ -1064,6 +1478,23 @@ export default function TeacherDashboard() {
           <form onSubmit={submitSardEvaluation} className="mx-auto max-w-6xl space-y-6">
             {sardError && <p role="alert" className="rounded-2xl bg-rose-50 p-4 font-semibold text-rose-800">{sardError}</p>}
             {sardMessage && <p role="status" className="rounded-2xl bg-emerald-50 p-4 font-semibold text-emerald-800">{sardMessage}</p>}
+            {hasUnsavedStageDraft && (
+              <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-bold text-amber-950">
+                توجد تغييرات غير معتمدة؛ تُحفظ المسودة تلقائياً على هذا الجهاز.
+              </p>
+            )}
+            {restoredStageDraft && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-950">
+                <span>تم استعادة مسودة التقييم غير المعتمدة</span>
+                <button
+                  type="button"
+                  onClick={clearStageEvaluationDraft}
+                  className="rounded-lg border border-amber-700 bg-white px-3 py-2 text-xs font-extrabold text-amber-900"
+                >
+                  مسح المسودة
+                </button>
+              </div>
+            )}
 
             <section
               hidden={!showStage1Form}
@@ -1252,22 +1683,30 @@ export default function TeacherDashboard() {
                       {stageProfile.age !== null && ` — العمر: ${stageProfile.age}`}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      refreshStageQuestions(
-                        stageProfile.isUnder10 ? "over10" : "under10",
-                      )
-                    }
-                    className="min-h-10 rounded-xl border border-emerald-800 bg-white px-3 py-2 text-sm font-bold text-emerald-900"
-                  >
-                    التبديل إلى {stageProfile.isUnder10 ? "10+" : "أقل من 10"}
-                  </button>
+                  <label className="min-w-60 text-sm font-bold text-emerald-950">
+                    تغيير المسار العمري
+                    <select
+                      aria-label="المسار العمري للمرحلة الثانية"
+                      value={stageProfile.ageTrack}
+                      onChange={(event) =>
+                        refreshStageQuestions(event.target.value)
+                      }
+                      className="mt-1 w-full rounded-xl border border-emerald-300 bg-white px-3 py-2"
+                    >
+                      {Object.entries(ageTrackLabels).map(([track, label]) => (
+                        <option key={track} value={track}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="text-2xl font-black text-slate-900">
-                      المرحلة الثانية: معاني الكلمات والمتشابهات
+                      {stageProfile.isUnder10
+                        ? "المرحلة الثانية: معاني الكلمات"
+                        : "المرحلة الثانية: معاني الكلمات والمتشابهات"}
                     </h2>
                     <p className="mt-1 text-sm text-slate-600">
                       أظهر الإجابة للمعلم فقط، ثم سجّل نتيجة الأداء الشفهي.
@@ -1284,7 +1723,7 @@ export default function TeacherDashboard() {
                 {stage2Questions.meaning?.length !==
                   stageProfile.config.stage2MeaningsCount ||
                 stage2Questions.mutashabih?.length !==
-                  stageProfile.config.stage2MutashabihatCount ? (
+                  stage2MutashabihatCount ? (
                   <p role="alert" className="rounded-xl bg-amber-50 p-4 font-bold text-amber-900">
                     بنك الأسئلة لا يحتوي على العدد المطلوب لهذه المرحلة؛ يرجى إبلاغ الإدارة.
                   </p>
@@ -1346,7 +1785,9 @@ export default function TeacherDashboard() {
                       ))}
                     </div>
                     <div className="space-y-3">
-                      <h3 className="text-lg font-extrabold">المتشابهات</h3>
+                      {stage2MutashabihatCount > 0 && (
+                        <h3 className="text-lg font-extrabold">المتشابهات</h3>
+                      )}
                       {stage2Questions.mutashabih.map((question, index) => (
                         <article key={question._id} className="rounded-2xl border border-slate-200 p-4">
                           <p className="text-lg font-bold">{index + 1}. {question.questionText}</p>
@@ -1428,9 +1869,9 @@ export default function TeacherDashboard() {
                         stage2Questions.meaning?.length !==
                           stageProfile.config.stage2MeaningsCount ||
                         stage2Questions.mutashabih?.length !==
-                          stageProfile.config.stage2MutashabihatCount
+                          stage2MutashabihatCount
                       }
-                      onClick={submitStageEvaluation}
+                      onClick={() => submitStageEvaluation()}
                       className="min-h-14 w-full rounded-2xl bg-emerald-800 px-5 py-4 text-lg font-black text-white disabled:opacity-50"
                     >
                       {sardSaving ? "جارٍ اعتماد النتيجة..." : "اعتماد نتيجة المرحلة الثانية"}
@@ -1442,34 +1883,35 @@ export default function TeacherDashboard() {
 
             {stageProfile?.eligibleNextStage === 3 && (
               <section className="space-y-5 rounded-3xl border border-sky-200 bg-white p-5 shadow-sm sm:p-7">
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-sky-300 bg-sky-50 p-4">
-                  <div>
-                    <p className="text-sm font-extrabold text-sky-950">
-                      {stageProfile.isUnder10
-                        ? "براعم - النبأ والنازعات"
-                        : "ناشئة - جزء عمّ كامل"}
-                    </p>
-                    <p className="mt-1 text-xs text-sky-800">
-                      {stageProfile.syllabusLabel}
-                      {stageProfile.age !== null && ` — العمر: ${stageProfile.age}`}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      refreshStageQuestions(
-                        stageProfile.isUnder10 ? "over10" : "under10",
-                      )
-                    }
-                    className="min-h-10 rounded-xl border border-sky-800 bg-white px-3 py-2 text-sm font-bold text-sky-900"
-                  >
-                    التبديل إلى {stageProfile.isUnder10 ? "10+" : "أقل من 10"}
-                  </button>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-end justify-between gap-3">
                   <h2 className="text-2xl font-black text-slate-900">
-                    المرحلة الثالثة: التفسير ومعاني الآيات
+                    المرحلة الثالثة: الاختبار الشامل
                   </h2>
+                  <label className="min-w-64 space-y-1 text-sm font-bold">
+                    المسار العمري — {stageProfile.age ?? "العمر غير محدد"}
+                    <select
+                      aria-label="المسار العمري للمرحلة الثالثة"
+                      value={stageProfile.ageTrack}
+                      onChange={(event) => {
+                        if (
+                          hasScoredStageAnswers &&
+                          !window.confirm(
+                            "سيؤدي تغيير المسار إلى سحب أسئلة جديدة ومسح التقييم الحالي. هل تريد المتابعة؟",
+                          )
+                        ) {
+                          return;
+                        }
+                        refreshStageQuestions(event.target.value);
+                      }}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5"
+                    >
+                      {Object.entries(ageTrackLabels).map(([track, label]) => (
+                        <option key={track} value={track}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <button
                     type="button"
                     onClick={() => refreshStageQuestions()}
@@ -1478,62 +1920,95 @@ export default function TeacherDashboard() {
                     تغيير الأسئلة العشوائية
                   </button>
                 </div>
-                {stageProfile.randomQuestions.tafsir?.length !==
-                stageProfile.config.stage3QuestionsCount ? (
+                {[
+                  ["meaning", "stage3MeaningsCount"],
+                  ["mutashabih", "stage3MutashabihatCount"],
+                  ["tafsir", "stage3TafsirCount"],
+                ].some(
+                  ([category]) =>
+                    (stageProfile.randomQuestions[category] || []).length !==
+                    getStage3SectionCount(stageProfile, category),
+                ) ? (
                   <p role="alert" className="rounded-xl bg-amber-50 p-4 font-bold text-amber-900">
-                    بنك الأسئلة لا يحتوي على العدد المطلوب لهذه المرحلة؛ يرجى إبلاغ الإدارة.
+                    بنك الأسئلة لا يحتوي على العدد المطلوب للمسار العمري المحدد. يرجى إبلاغ الإدارة.
                   </p>
                 ) : (
                   <>
-                    {stageProfile.randomQuestions.tafsir.map((question, index) => (
-                      <article key={question._id} className="rounded-2xl border border-slate-200 p-4">
-                        <p className="text-lg font-bold">{index + 1}. {question.surahName && `${question.surahName} — `}{question.questionText}</p>
-                        <p className="mt-3 rounded-xl bg-emerald-50 p-3 font-extrabold text-emerald-900">
-                          الإجابة النموذجية: {question.correctAnswer}
-                        </p>
-                        <div className="mt-3 grid gap-2 sm:grid-cols-3">
-                          {[
-                            ["full", "كامل"],
-                            ["half", "نصف الدرجة"],
-                            ["zero", "صفر"],
-                          ].map(([value, label]) => (
-                            <button
-                              key={value}
-                              type="button"
-                              aria-pressed={tafsirResults[index] === value}
-                              onClick={() =>
-                                setTafsirResults((current) =>
-                                  current.map((result, itemIndex) =>
-                                    itemIndex === index ? value : result,
-                                  ),
-                                )
-                              }
-                              className={`min-h-14 rounded-xl text-base font-extrabold ${
-                                tafsirResults[index] === value
-                                  ? value === "full"
-                                    ? "bg-emerald-700 text-white"
-                                    : value === "half"
-                                      ? "bg-amber-500 text-white"
-                                      : "bg-rose-700 text-white"
-                                  : "border border-slate-300 bg-white"
-                              }`}
-                            >
-                              {label}
-                            </button>
-                          ))}
-                        </div>
-                        <button
-                          type="button"
-                          disabled={Boolean(redrawingQuestion)}
-                          onClick={() => redrawStageQuestion("tafsir", index)}
-                          className="mt-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold disabled:opacity-50"
-                        >
-                          {redrawingQuestion === `tafsir-${index}` ? "جارٍ التغيير..." : "إعادة سحب هذا السؤال"}
-                        </button>
-                      </article>
-                    ))}
-                      <p className="rounded-2xl bg-slate-900 p-4 text-center text-2xl font-black text-white" aria-live="polite">
-                        الدرجة المحسوبة تلقائياً: {stage3LiveScore} / {stage3MaxScore}
+                    <StageQuestionsSection
+                      title="معاني الكلمات"
+                      category="meaning"
+                      questions={stageProfile.randomQuestions.meaning || []}
+                      results={meaningResults}
+                      score={scoreResults(
+                        meaningResults,
+                        stageProfile.config.stage3PointsPerMeaning,
+                      )}
+                      maxScore={
+                        stageProfile.config.stage3MeaningsCount *
+                        stageProfile.config.stage3PointsPerMeaning
+                      }
+                      onSelect={(index, value) =>
+                        setMeaningResults((current) =>
+                          current.map((result, itemIndex) =>
+                            itemIndex === index ? value : result,
+                          ),
+                        )
+                      }
+                      onRedraw={redrawStageQuestion}
+                      redrawingQuestion={redrawingQuestion}
+                    />
+                    <StageQuestionsSection
+                      title="المتشابهات"
+                      category="mutashabih"
+                      questions={stageProfile.randomQuestions.mutashabih || []}
+                      results={mutashabihatResults}
+                      score={scoreResults(
+                        mutashabihatResults,
+                        stageProfile.config.stage3PointsPerMutashabih,
+                      )}
+                      maxScore={
+                        stageProfile.config.stage3MutashabihatCount *
+                        stageProfile.config.stage3PointsPerMutashabih
+                      }
+                      onSelect={(index, value) =>
+                        setMutashabihatResults((current) =>
+                          current.map((result, itemIndex) =>
+                            itemIndex === index ? value : result,
+                          ),
+                        )
+                      }
+                      onRedraw={redrawStageQuestion}
+                      redrawingQuestion={redrawingQuestion}
+                    />
+                    <StageQuestionsSection
+                      title="التفسير"
+                      category="tafsir"
+                      questions={stageProfile.randomQuestions.tafsir || []}
+                      results={tafsirResults}
+                      score={scoreResults(
+                        tafsirResults,
+                        stageProfile.config.stage3PointsPerTafsir ??
+                          stageProfile.config.stage3PointsPerQuestion ??
+                          0,
+                      )}
+                      maxScore={
+                        stageProfile.config.stage3TafsirCount *
+                        (stageProfile.config.stage3PointsPerTafsir ??
+                          stageProfile.config.stage3PointsPerQuestion ??
+                          0)
+                      }
+                      onSelect={(index, value) =>
+                        setTafsirResults((current) =>
+                          current.map((result, itemIndex) =>
+                            itemIndex === index ? value : result,
+                          ),
+                        )
+                      }
+                      onRedraw={redrawStageQuestion}
+                      redrawingQuestion={redrawingQuestion}
+                    />
+                    <p className="rounded-2xl bg-slate-900 p-4 text-center text-2xl font-black text-white" aria-live="polite">
+                        مجموع الدرجة الحية: {stage3LiveScore} / {stage3MaxScore}
                     </p>
                       <p
                         role="status"
@@ -1560,11 +2035,16 @@ export default function TeacherDashboard() {
                       type="button"
                       disabled={
                         sardSaving ||
+                        meaningResults.some((result) => result === null) ||
+                        mutashabihatResults.some((result) => result === null) ||
                         tafsirResults.some((result) => result === null) ||
-                        stageProfile.randomQuestions.tafsir?.length !==
-                          stageProfile.config.stage3QuestionsCount
+                        ["meaning", "mutashabih", "tafsir"].some(
+                          (category) =>
+                            (stageProfile.randomQuestions[category] || []).length !==
+                            getStage3SectionCount(stageProfile, category),
+                        )
                       }
-                      onClick={submitStageEvaluation}
+                      onClick={() => submitStageEvaluation()}
                       className="min-h-14 w-full rounded-2xl bg-sky-800 px-5 py-4 text-lg font-black text-white disabled:opacity-50"
                     >
                       {sardSaving ? "جارٍ اعتماد النتيجة..." : "اعتماد نتيجة المرحلة الثالثة"}
@@ -1572,6 +2052,48 @@ export default function TeacherDashboard() {
                   </>
                 )}
               </section>
+            )}
+
+            {showStage3Confirmation && stageProfile?.eligibleNextStage === 3 && (
+              <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 p-4">
+                <section
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="stage3-confirmation-title"
+                  className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
+                  dir="rtl"
+                >
+                  <h2 id="stage3-confirmation-title" className="text-xl font-black">
+                    تأكيد اعتماد نتيجة المرحلة الثالثة
+                  </h2>
+                  <p className="text-sm text-slate-700">
+                    الأسئلة المقيّمة: {stage3EvaluatedQuestionCount} / {stage3ConfiguredQuestionCount}
+                  </p>
+                  <p className="text-lg font-extrabold">
+                    الدرجة: {stage3LiveScore} / {stage3MaxScore}
+                  </p>
+                  <p className={`rounded-lg p-3 font-bold ${stage3LiveScore >= stage3PassScore ? "bg-emerald-50 text-emerald-900" : "bg-rose-50 text-rose-900"}`}>
+                    {stage3LiveScore >= stage3PassScore ? "حالة التأهل: ناجح" : "حالة التأهل: غير ناجح"}
+                  </p>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowStage3Confirmation(false)}
+                      className="rounded-lg border border-slate-300 px-4 py-2 font-bold"
+                    >
+                      إلغاء
+                    </button>
+                    <button
+                      type="button"
+                      disabled={sardSaving}
+                      onClick={() => submitStageEvaluation(true)}
+                      className="rounded-lg bg-sky-800 px-4 py-2 font-bold text-white disabled:opacity-50"
+                    >
+                      تأكيد الاعتماد
+                    </button>
+                  </div>
+                </section>
+              </div>
             )}
 
             {stageProfile?.eligibleNextStage === 1 && (

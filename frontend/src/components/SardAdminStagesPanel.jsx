@@ -18,10 +18,16 @@ const initialConfig = {
   stage3Enabled: true,
   stage3PdfUrl: "",
   stage3PdfTitle: "حقيبة المرحلة الثالثة: التفسير ومعاني آيات جزء عمّ",
+  stage3MeaningsCount: 5,
+  stage3PointsPerMeaning: 10,
+  stage3MutashabihatCount: 2,
+  stage3PointsPerMutashabih: 10,
+  stage3TafsirCount: 5,
+  stage3PointsPerTafsir: 10,
   stage3QuestionsCount: 5,
   stage3PointsPerQuestion: 10,
   stage3PassScore: 0,
-  finalRankingMode: "stage2_plus_stage3",
+  finalRankingMode: "stage3_only",
   honorsTopCount: 30,
   ceremonyNote: "",
 };
@@ -39,9 +45,13 @@ export default function SardAdminStagesPanel({
 }) {
   const [config, setConfig] = useState(initialConfig);
   const [configStatus, setConfigStatus] = useState("");
-  const [questionStage, setQuestionStage] = useState(2);
-  const [questionCategory, setQuestionCategory] = useState("meaning");
+  const [questionStage, setQuestionStage] = useState(3);
+  const [questionCategory, setQuestionCategory] = useState("tafsir");
+  const [settingsTab, setSettingsTab] = useState("settings");
   const [questions, setQuestions] = useState([]);
+  const [readiness, setReadiness] = useState({});
+  const [ageFilter, setAgeFilter] = useState("all");
+  const [editingQuestionId, setEditingQuestionId] = useState("");
   const [questionForm, setQuestionForm] = useState({
     surahName: "",
     ageGroup: "all",
@@ -61,9 +71,14 @@ export default function SardAdminStagesPanel({
 
   const loadQuestions = async (stage, category) => {
     const { data } = await api.get("/sard/questions", {
-      params: { stage, category },
+      params: {
+        stage,
+        category,
+        ...(ageFilter !== "all" ? { ageGroup: ageFilter } : {}),
+      },
     });
     setQuestions(data.questions || []);
+    setReadiness(data.readiness || {});
   };
 
   useEffect(() => {
@@ -92,10 +107,17 @@ export default function SardAdminStagesPanel({
     let mounted = true;
     api
       .get("/sard/questions", {
-        params: { stage: questionStage, category: questionCategory },
+        params: {
+          stage: questionStage,
+          category: questionCategory,
+          ...(ageFilter !== "all" ? { ageGroup: ageFilter } : {}),
+        },
       })
       .then((response) => {
-        if (mounted) setQuestions(response.data.questions || []);
+        if (mounted) {
+          setQuestions(response.data.questions || []);
+          setReadiness(response.data.readiness || {});
+        }
       })
       .catch((error) => {
         if (mounted) {
@@ -107,7 +129,7 @@ export default function SardAdminStagesPanel({
     return () => {
       mounted = false;
     };
-  }, [active, questionStage, questionCategory]);
+  }, [active, questionStage, questionCategory, ageFilter]);
 
   const saveConfig = async (event) => {
     event.preventDefault();
@@ -181,7 +203,7 @@ export default function SardAdminStagesPanel({
     setQuestionStatus("");
     setWorking(true);
     try {
-      await api.post("/sard/questions", {
+      const payload = {
         stage: questionStage,
         category: questionCategory,
         surahName: questionForm.surahName,
@@ -192,7 +214,13 @@ export default function SardAdminStagesPanel({
           .map((option) => option.trim())
           .filter(Boolean),
         correctAnswer: questionForm.correctAnswer,
-      });
+      };
+      if (editingQuestionId) {
+        await api.patch(`/sard/questions/${editingQuestionId}`, payload);
+      } else {
+        await api.post("/sard/questions", payload);
+      }
+      setEditingQuestionId("");
       setQuestionForm({
         surahName: "",
         ageGroup: "all",
@@ -279,8 +307,12 @@ export default function SardAdminStagesPanel({
     ["stage2MutashabihatCount", "عدد أسئلة المتشابهات"],
     ["stage2PointsPerMutashabih", "درجة السؤال المتشابه"],
     ["stage2PassScore", "حد اجتياز المرحلة الثانية"],
-    ["stage3QuestionsCount", "عدد أسئلة التفسير"],
-    ["stage3PointsPerQuestion", "درجة سؤال التفسير"],
+    ["stage3MeaningsCount", "عدد أسئلة المعاني (أ3)"],
+    ["stage3PointsPerMeaning", "درجة معنى الكلمة (أ3)"],
+    ["stage3MutashabihatCount", "عدد أسئلة المتشابهات (أ3)"],
+    ["stage3PointsPerMutashabih", "درجة المتشابه (أ3)"],
+    ["stage3TafsirCount", "عدد أسئلة التفسير (أ3)"],
+    ["stage3PointsPerTafsir", "درجة سؤال التفسير (أ3)"],
     ["stage3PassScore", "حد اجتياز المرحلة الثالثة"],
     ["honorsTopCount", "عدد المكرّمين"],
   ];
@@ -300,8 +332,30 @@ export default function SardAdminStagesPanel({
         </p>
       </header>
 
+      <nav aria-label="أقسام إعدادات المسابقة" className="flex flex-wrap gap-2">
+        {[
+          ["settings", "إعدادات الدرجات والحدود"],
+          ["materials", "ملفات المذاكرة (PDF)"],
+          ["questions", "بنك الأسئلة"],
+        ].map(([tab, label]) => (
+          <button
+            key={tab}
+            type="button"
+            onClick={() => setSettingsTab(tab)}
+            aria-pressed={settingsTab === tab}
+            className={`min-h-10 rounded-xl px-4 py-2 text-sm font-bold ${
+              settingsTab === tab
+                ? "bg-emerald-700 text-white"
+                : "border border-slate-200 text-slate-700"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
       <form onSubmit={saveConfig} className="space-y-5">
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div hidden={settingsTab !== "settings"} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {numericFields.map(([field, label]) => (
             <label key={field} className="space-y-1 text-sm font-bold">
               {label}
@@ -329,6 +383,7 @@ export default function SardAdminStagesPanel({
               className={inputClass}
             >
               <option value="stage2_plus_stage3">المرحلتان الثانية والثالثة</option>
+              <option value="stage3_only">المرحلة الثالثة فقط (الترتيب النهائي)</option>
               <option value="all_stages">مجموع المراحل الثلاث</option>
             </select>
           </label>
@@ -346,7 +401,7 @@ export default function SardAdminStagesPanel({
             />
           </label>
         </div>
-        <div className="flex flex-wrap gap-5">
+        <div hidden={settingsTab !== "settings"} className="flex flex-wrap gap-5">
           {[
             ["stage2Enabled", "تفعيل المرحلة الثانية"],
             ["stage3Enabled", "تفعيل المرحلة الثالثة"],
@@ -367,7 +422,7 @@ export default function SardAdminStagesPanel({
           ))}
         </div>
 
-        <section className="space-y-4 rounded-2xl border-2 border-emerald-100 bg-emerald-50/40 p-4">
+        <section hidden={settingsTab !== "materials"} className="space-y-4 rounded-2xl border-2 border-emerald-100 bg-emerald-50/40 p-4">
           <div>
             <h3 className="text-xl font-black text-slate-900">
               مكتبة ملفات المذاكرة للمراحل
@@ -480,12 +535,14 @@ export default function SardAdminStagesPanel({
             </fieldset>
           ))}
         </section>
-        <button
-          type="submit"
-          className="min-h-11 rounded-xl bg-emerald-700 px-5 py-2.5 font-bold text-white"
-        >
-          حفظ إعدادات المسابقة
-        </button>
+        {settingsTab !== "questions" && (
+          <button
+            type="submit"
+            className="min-h-11 rounded-xl bg-emerald-700 px-5 py-2.5 font-bold text-white"
+          >
+            {settingsTab === "settings" ? "حفظ إعدادات الدرجات" : "حفظ ملفات المذاكرة"}
+          </button>
+        )}
         {configStatus && (
           <p role="status" className="text-sm font-bold text-emerald-800">
             {configStatus}
@@ -493,7 +550,7 @@ export default function SardAdminStagesPanel({
         )}
       </form>
 
-      <section className="space-y-4 border-t border-slate-200 pt-6">
+      <section hidden={settingsTab !== "questions"} className="space-y-4 border-t border-slate-200 pt-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h3 className="text-xl font-extrabold">بنك الأسئلة</h3>
@@ -501,6 +558,16 @@ export default function SardAdminStagesPanel({
               الإجابة النموذجية تظهر للمعلم أثناء التقييم.
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setQuestionStage(3);
+              setQuestionCategory("tafsir");
+            }}
+            className="min-h-10 rounded-xl border border-sky-700 px-4 py-2 text-sm font-bold text-sky-800"
+          >
+            المرحلة الثالثة — التفسير
+          </button>
           <button
             type="button"
             onClick={() => setBulkOpen((open) => !open)}
@@ -534,7 +601,7 @@ export default function SardAdminStagesPanel({
             >
               {(questionStage === 2
                 ? ["meaning", "mutashabih"]
-                : ["tafsir"]
+                : ["meaning", "mutashabih", "tafsir"]
               ).map((category) => (
                 <option key={category} value={category}>
                   {categoryLabels[category]}
@@ -595,8 +662,9 @@ export default function SardAdminStagesPanel({
               className={inputClass}
             >
               <option value="all">كل الأعمار</option>
-              <option value="under10">أقل من 10 سنوات</option>
-              <option value="over10">10 سنوات فأكثر</option>
+              <option value="under10">البراعم — أقل من 10 سنوات</option>
+              <option value="age10to20">الناشئة والشباب — من 10 إلى 20 سنة</option>
+              <option value="over20">الكبار — فوق 20 سنة</option>
             </select>
           </label>
           <label className="space-y-1 text-sm font-bold sm:col-span-2">
@@ -646,9 +714,64 @@ export default function SardAdminStagesPanel({
             disabled={working}
             className="min-h-11 rounded-xl bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-50 sm:col-span-2"
           >
-            إضافة سؤال
+            {editingQuestionId ? "حفظ تعديلات السؤال" : "إضافة سؤال"}
           </button>
+          {editingQuestionId && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingQuestionId("");
+                setQuestionForm({
+                  surahName: "",
+                  ageGroup: "all",
+                  questionText: "",
+                  options: "",
+                  correctAnswer: "",
+                });
+              }}
+              className="min-h-11 rounded-xl border border-slate-300 px-4 py-2 font-bold sm:col-span-2"
+            >
+              إلغاء التعديل
+            </button>
+          )}
         </form>
+
+        <div className="grid gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 sm:grid-cols-3">
+          {[
+            ["under10", "البراعم — أقل من 10 سنوات"],
+            ["age10to20", "الناشئة والشباب — من 10 إلى 20 سنة"],
+            ["over20", "الكبار — فوق 20 سنة"],
+          ].map(([track, label]) => (
+            <div key={track} className="rounded-xl bg-white p-3">
+              <p className="font-extrabold">{label}</p>
+              {["meaning", "mutashabih", "tafsir"].map((category) => {
+                const item = readiness[track]?.[category];
+                return (
+                  <p key={category} className="mt-1 text-xs">
+                    {categoryLabels[category]}: {item?.active ?? 0} / {item?.required ?? 0}
+                    <span className={item?.ready ? "text-emerald-800" : "text-rose-700"}>
+                      {item ? (item.ready ? " — مكتمل" : " — يحتاج أسئلة") : ""}
+                    </span>
+                  </p>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+
+        <label className="block max-w-sm space-y-1 text-sm font-bold">
+          تصفية حسب المسار العمري
+          <select
+            value={ageFilter}
+            onChange={(event) => setAgeFilter(event.target.value)}
+            className={inputClass}
+          >
+            <option value="all">كل المسارات</option>
+            <option value="under10">البراعم — أقل من 10 سنوات</option>
+            <option value="age10to20">الناشئة والشباب — من 10 إلى 20 سنة</option>
+            <option value="over20">الكبار — فوق 20 سنة</option>
+          </select>
+        </label>
 
         {questionStatus && (
           <p role="status" className="rounded-xl bg-sky-50 p-3 text-sm font-bold text-sky-900">
@@ -665,13 +788,37 @@ export default function SardAdminStagesPanel({
                 <p className="font-extrabold">{question.questionText}</p>
                 <p className="mt-1 text-sm text-slate-600">
                   {question.surahName && `${question.surahName} — `}
-                  {categoryLabels[question.category]}
+                  {categoryLabels[question.category]} — {
+                    question.ageGroup === "over10"
+                      ? "الناشئة والشباب (سجل قديم)"
+                      : question.ageGroup
+                  }
                 </p>
                 <p className="mt-1 text-sm font-bold text-emerald-800">
                   الإجابة: {question.correctAnswer}
                 </p>
               </div>
               <div className="flex shrink-0 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingQuestionId(question._id);
+                    setQuestionStage(question.stage);
+                    setQuestionCategory(question.category);
+                    setQuestionForm({
+                      surahName: question.surahName || "",
+                      ageGroup: question.ageGroup === "over10" ? "age10to20" : question.ageGroup,
+                      questionText: question.questionText,
+                      options: (question.options || []).join("\n"),
+                      correctAnswer: question.correctAnswer,
+                    });
+                    setSettingsTab("questions");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="rounded-lg border border-emerald-300 px-3 py-2 text-xs font-bold text-emerald-800"
+                >
+                  تعديل
+                </button>
                 <button
                   type="button"
                   onClick={() => toggleQuestion(question)}

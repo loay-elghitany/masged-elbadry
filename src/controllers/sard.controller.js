@@ -2,10 +2,14 @@ const mongoose = require("mongoose");
 const User = require("../models/user.model");
 const Sequence = require("../models/sequence.model");
 const SardEvaluation = require("../models/sardEvaluation.model");
+const SardAdvancedEvaluation = require("../models/sardAdvancedEvaluation.model");
 const SystemSettings = require("../models/systemSettings.model");
 const juzAmmaSurahs = require("../utils/juzAmmaSurahs");
 const normalizePhone = require("../utils/normalizePhone");
-const { getCompetitionConfig } = require("../utils/sardCompetition");
+const {
+  getCompetitionConfig,
+  normalizeStage1Score,
+} = require("../utils/sardCompetition");
 
 const normalizeName = (name) =>
   String(name || "")
@@ -381,6 +385,7 @@ const updateSardSettings = async (req, res, next) => {
 
 const getSardLeaderboard = async (req, res, next) => {
   try {
+    const config = await getCompetitionConfig();
     const students = await User.find({
       role: "Student",
       competitionCode: { $exists: true, $ne: "" },
@@ -391,23 +396,126 @@ const getSardLeaderboard = async (req, res, next) => {
       .populate("bookedSessionId", "title date notes")
       .sort({ competitionCode: 1 })
       .lean();
-    const evaluations = await SardEvaluation.find({
-      studentId: { $in: students.map((student) => student._id) },
-    })
-      .sort({ createdAt: -1 })
-      .populate("teacherId", "firstName lastName")
-      .lean();
+    const [evaluations, advancedEvaluations] = await Promise.all([
+      SardEvaluation.find({
+        studentId: { $in: students.map((student) => student._id) },
+      })
+        .sort({ createdAt: -1 })
+        .populate("teacherId", "firstName lastName")
+        .lean(),
+      SardAdvancedEvaluation.find({
+        studentId: { $in: students.map((student) => student._id) },
+      }).lean(),
+    ]);
     const latestByStudent = new Map();
     for (const evaluation of evaluations) {
       const studentId = evaluation.studentId.toString();
       if (!latestByStudent.has(studentId)) latestByStudent.set(studentId, evaluation);
     }
+    const advancedByStudent = new Map();
+    for (const evaluation of advancedEvaluations) {
+      const studentId = evaluation.studentId.toString();
+      if (!advancedByStudent.has(studentId)) advancedByStudent.set(studentId, {});
+      advancedByStudent.get(studentId)[`stage${evaluation.stage}`] = evaluation;
+    }
 
     return res.json({
-      students: students.map((student) => ({
-        ...student,
-        latestEvaluation: latestByStudent.get(student._id.toString()) || null,
-      })),
+      students: students.map((student) => {
+        const studentId = student._id.toString();
+        const latestEvaluation = latestByStudent.get(studentId) || null;
+        const advanced = advancedByStudent.get(studentId) || {};
+        const stage2 = advanced.stage2 || null;
+        const stage3 = advanced.stage3 || null;
+        const activeQualifications = (config.manualQualifications || []).filter(
+          (qualification) =>
+            qualification.active !== false &&
+            String(qualification.studentId) === studentId,
+        );
+        const manuallyQualifiedForStage2 = activeQualifications.some(
+          (qualification) => qualification.qualifiedStage === 2,
+        );
+        const manuallyQualifiedForStage3 = activeQualifications.some(
+          (qualification) => qualification.qualifiedStage === 3,
+        );
+        const stage1NormalizedScore = normalizeStage1Score(
+          latestEvaluation,
+          config,
+        );
+        const stage1Passed =
+          stage1NormalizedScore !== null &&
+          stage1NormalizedScore >= config.stage1PassScore;
+        const stage2Passed = Boolean(stage2?.passed);
+        const stage3Qualified =
+          manuallyQualifiedForStage3 ||
+          (stage1Passed &&
+            (!config.stage2Enabled ||
+              stage2Passed));
+
+        let eligibleNextStage;
+        if (manuallyQualifiedForStage2 && !stage2) {
+          eligibleNextStage = 2;
+        } else if (manuallyQualifiedForStage3 && !stage3) {
+          eligibleNextStage = 3;
+        } else if (stage2 && !stage2Passed && !manuallyQualifiedForStage3) {
+          eligibleNextStage = "eliminated";
+        } else if (!latestEvaluation) {
+          eligibleNextStage = 1;
+        } else if (!stage1Passed) {
+          eligibleNextStage = "eliminated";
+        } else if (config.stage2Enabled && !stage2) {
+          eligibleNextStage = 2;
+        } else if (
+          config.stage2Enabled &&
+          !stage2Passed &&
+          !manuallyQualifiedForStage3
+        ) {
+          eligibleNextStage = "eliminated";
+        } else if (config.stage3Enabled && !stage3) {
+          eligibleNextStage = 3;
+        } else {
+          eligibleNextStage = "completed";
+        }
+
+        return {
+          ...student,
+          latestEvaluation,
+          stage1: latestEvaluation
+            ? {
+                ...latestEvaluation,
+                passed: stage1Passed,
+                normalizedScore: stage1NormalizedScore,
+              }
+            : null,
+          stage2,
+          stage3,
+          manualQualifications: activeQualifications,
+          eligibleNextStage,
+          stageProgress: {
+            stage1: {
+              evaluated: Boolean(latestEvaluation),
+              finalScore: latestEvaluation?.scoreOverride ??
+                latestEvaluation?.finalScore ?? null,
+              normalizedScore: stage1NormalizedScore,
+              passed: stage1Passed,
+            },
+            stage2: {
+              evaluated: Boolean(stage2),
+              finalScore: stage2?.finalScore ?? null,
+              maxScore: stage2?.maxScore ?? null,
+              passed: Boolean(stage2?.passed),
+              manuallyQualified: manuallyQualifiedForStage2,
+            },
+            stage3: {
+              evaluated: Boolean(stage3),
+              finalScore: stage3?.finalScore ?? null,
+              maxScore: stage3?.maxScore ?? null,
+              passed: Boolean(stage3?.passed),
+              manuallyQualified: manuallyQualifiedForStage3,
+            },
+            stage3Qualified,
+          },
+        };
+      }),
     });
   } catch (error) {
     return next(error);

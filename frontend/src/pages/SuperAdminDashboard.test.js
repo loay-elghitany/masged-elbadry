@@ -457,7 +457,7 @@ test("shows an incomplete Sard encouragement grade and allows managing its resul
   expect(await screen.findByText("تقدير تشجيعي: ممتاز")).toBeInTheDocument();
   expect(screen.queryByText("null / null")).not.toBeInTheDocument();
   fireEvent.click(
-    screen.getByRole("button", { name: "إدارة النتيجة والتأهيل" }),
+    screen.getByRole("button", { name: "إدارة النتيجة والتأهل" }),
   );
   expect(
     await screen.findByText("تقدير تشجيعي: ممتاز", { selector: "p" }),

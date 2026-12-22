@@ -13,12 +13,15 @@ const {
   JUNIOR_SURAHS,
 } = require("../utils/sardCompetition");
 const { questionSchema } = require("../validation/schemas/sardCompetition.schema");
+const {
+  AGE_TRACKS,
+  calculateAge,
+  normalizeAgeTrack,
+  resolveAgeTrack,
+} = require("../utils/ageTrack");
 
 const isQuestionForStage = (question) =>
-  !(
-    (question.stage === 2 && question.category === "tafsir") ||
-    (question.stage === 3 && question.category !== "tafsir")
-  );
+  !(question.stage === 2 && question.category === "tafsir");
 
 const getConfig = async (req, res, next) => {
   try {
@@ -52,7 +55,10 @@ const updateConfig = async (req, res, next) => {
       });
     }
     const stage3MaxScore =
-      nextConfig.stage3QuestionsCount * nextConfig.stage3PointsPerQuestion;
+      nextConfig.stage3MeaningsCount * nextConfig.stage3PointsPerMeaning +
+      nextConfig.stage3MutashabihatCount *
+        nextConfig.stage3PointsPerMutashabih +
+      nextConfig.stage3TafsirCount * nextConfig.stage3PointsPerTafsir;
     if (nextConfig.stage3PassScore > stage3MaxScore) {
       return res.status(400).json({
         success: false,
@@ -60,7 +66,24 @@ const updateConfig = async (req, res, next) => {
       });
     }
 
-    Object.assign(config, req.body);
+    const updates = { ...req.body };
+    if (
+      updates.stage3QuestionsCount !== undefined &&
+      updates.stage3TafsirCount === undefined
+    ) {
+      updates.stage3TafsirCount = updates.stage3QuestionsCount;
+    } else if (updates.stage3TafsirCount !== undefined) {
+      updates.stage3QuestionsCount = updates.stage3TafsirCount;
+    }
+    if (
+      updates.stage3PointsPerQuestion !== undefined &&
+      updates.stage3PointsPerTafsir === undefined
+    ) {
+      updates.stage3PointsPerTafsir = updates.stage3PointsPerQuestion;
+    } else if (updates.stage3PointsPerTafsir !== undefined) {
+      updates.stage3PointsPerQuestion = updates.stage3PointsPerTafsir;
+    }
+    Object.assign(config, updates);
     if (Array.isArray(req.body.studyMaterials)) {
       [2, 3].forEach((stage) => {
         const material = req.body.studyMaterials.find(
@@ -144,12 +167,60 @@ const listQuestions = async (req, res, next) => {
     if (req.query.isActive !== undefined) {
       filter.isActive = req.query.isActive === "true";
     }
+    if (req.query.ageGroup !== undefined) {
+      const ageGroup = normalizeAgeTrack(req.query.ageGroup);
+      if (req.query.ageGroup !== "all" && !ageGroup) {
+        return res.status(400).json({
+          success: false,
+          message: "المسار العمري المحدد غير صالح.",
+        });
+      }
+      if (req.query.ageGroup === "all") {
+        filter.ageGroup = "all";
+      } else {
+        filter.ageGroup =
+          ageGroup === "age10to20"
+            ? { $in: ["age10to20", "over10"] }
+            : ageGroup;
+      }
+    }
     const questions = await SardQuestion.find(filter).sort({
       stage: 1,
       category: 1,
       createdAt: -1,
     });
-    return res.json({ questions });
+    const config = await getCompetitionConfig();
+    const readiness = {};
+    for (const ageTrack of AGE_TRACKS) {
+      readiness[ageTrack] = {};
+      for (const category of ["meaning", "mutashabih", "tafsir"]) {
+        const applicableAgeGroups =
+          ageTrack === "age10to20"
+            ? ["all", "age10to20", "over10"]
+            : ["all", ageTrack];
+        const count = await SardQuestion.countDocuments({
+          stage: 3,
+          category,
+          isActive: true,
+          $or: [
+            { ageGroup: { $in: applicableAgeGroups } },
+            { ageGroup: { $exists: false } },
+          ],
+        });
+        const countField =
+          category === "meaning"
+            ? "stage3MeaningsCount"
+            : category === "mutashabih"
+              ? "stage3MutashabihatCount"
+              : "stage3TafsirCount";
+        readiness[ageTrack][category] = {
+          active: count,
+          required: config[countField],
+          ready: count >= config[countField],
+        };
+      }
+    }
+    return res.json({ questions, readiness });
   } catch (error) {
     return next(error);
   }
@@ -247,17 +318,32 @@ const deleteQuestion = async (req, res, next) => {
 const getRandomQuestions = async (
   stage,
   config,
-  { isUnder10 = false, redrawCategory, excludeIds = [] } = {},
+  {
+    ageTrack: requestedAgeTrack,
+    isUnder10 = false,
+    redrawCategory,
+    excludeIds = [],
+  } = {},
 ) => {
+  const ageTrack =
+    normalizeAgeTrack(requestedAgeTrack) ||
+    (isUnder10 ? "under10" : "age10to20");
+  const isJuniorStage2 = stage === 2 && ageTrack === "under10";
   const categories =
     stage === 2
       ? [
           ["meaning", config.stage2MeaningsCount],
-          ["mutashabih", config.stage2MutashabihatCount],
+          ...(!isJuniorStage2
+            ? [["mutashabih", config.stage2MutashabihatCount]]
+            : []),
         ]
-      : [["tafsir", config.stage3QuestionsCount]];
+      : [
+          ["meaning", config.stage3MeaningsCount],
+          ["mutashabih", config.stage3MutashabihatCount],
+          ["tafsir", config.stage3TafsirCount],
+        ];
 
-  const questions = {};
+  const questions = isJuniorStage2 ? { mutashabih: [] } : {};
   const requestedCategories = redrawCategory
     ? categories.filter(([category]) => category === redrawCategory)
     : categories;
@@ -266,12 +352,27 @@ const getRandomQuestions = async (
       stage,
       category,
       isActive: true,
-      ...(isUnder10 ? {} : { ageGroup: { $ne: "under10" } }),
+      ...(stage === 2 && !isJuniorStage2
+        ? { ageGroup: { $ne: "under10" } }
+        : {}),
+      ...(stage === 3
+        ? {
+            $or: [
+              {
+                ageGroup:
+                  ageTrack === "age10to20"
+                    ? { $in: ["all", "age10to20", "over10"] }
+                    : { $in: ["all", ageTrack] },
+              },
+              { ageGroup: { $exists: false } },
+            ],
+          }
+        : {}),
       ...(excludeIds.length ? { _id: { $nin: excludeIds } } : {}),
     };
     const draw = (query, size) =>
       SardQuestion.aggregate([{ $match: query }, { $sample: { size } }]);
-    if (isUnder10) {
+    if (isJuniorStage2) {
       const junior = await draw(
         {
           ...match,
@@ -299,29 +400,25 @@ const getRandomQuestions = async (
         questions[category] = junior;
       }
     } else {
-      questions[category] = await draw(match, count);
+      const drawn = await draw(match, count);
+      if (stage === 2 && drawn.length < count) {
+        const fallbackMatch = {
+          stage,
+          category,
+          isActive: true,
+          ...(excludeIds.length ? { _id: { $nin: excludeIds } } : {}),
+        };
+        const fallback = await draw(
+          fallbackMatch,
+          count - drawn.length,
+        );
+        questions[category] = [...drawn, ...fallback];
+      } else {
+        questions[category] = drawn;
+      }
     }
   }
   return questions;
-};
-
-const calculateAge = (student) => {
-  if (student.birthDate) {
-    const birthDate = new Date(student.birthDate);
-    if (!Number.isNaN(birthDate.getTime())) {
-      const now = new Date();
-      let age = now.getFullYear() - birthDate.getFullYear();
-      if (
-        now.getMonth() < birthDate.getMonth() ||
-        (now.getMonth() === birthDate.getMonth() &&
-          now.getDate() < birthDate.getDate())
-      ) {
-        age -= 1;
-      }
-      return age >= 0 ? age : null;
-    }
-  }
-  return Number.isFinite(student.age) ? student.age : null;
 };
 
 const getTeacherStudentStageProfile = async (req, res, next) => {
@@ -341,22 +438,15 @@ const getTeacherStudentStageProfile = async (req, res, next) => {
     }
     const config = await getCompetitionConfig();
     const state = await getStudentStageState(student._id, config);
-    if (
-      req.query.ageTrack !== undefined &&
-      !["under10", "over10"].includes(req.query.ageTrack)
-    ) {
+    if (req.query.ageTrack !== undefined && !normalizeAgeTrack(req.query.ageTrack)) {
       return res.status(400).json({
         success: false,
         message: "المسار العمري المحدد غير صالح.",
       });
     }
     const age = calculateAge(student);
-    const isUnder10 =
-      req.query.ageTrack === "under10"
-        ? true
-        : req.query.ageTrack === "over10"
-          ? false
-          : age !== null && age < 10;
+    const ageTrack = normalizeAgeTrack(req.query.ageTrack) || resolveAgeTrack(age);
+    const isUnder10 = ageTrack === "under10";
     const redrawCategory = req.query.redrawCategory;
     if (
       redrawCategory &&
@@ -378,6 +468,7 @@ const getTeacherStudentStageProfile = async (req, res, next) => {
     }
     const randomQuestions = [2, 3].includes(state.eligibleNextStage)
       ? await getRandomQuestions(state.eligibleNextStage, config, {
+          ageTrack,
           isUnder10,
           redrawCategory,
           excludeIds,
@@ -385,13 +476,15 @@ const getTeacherStudentStageProfile = async (req, res, next) => {
       : {};
     const syllabusLabel = isUnder10
       ? "مقرر البراعم (أقل من 10 سنوات): سورتا النبأ والنازعات"
-      : "مقرر الناشئة (10 سنوات فأكثر): جزء عمّ كاملاً";
+      : ageTrack === "age10to20"
+        ? "مقرر الناشئة والشباب (من 10 إلى 20 سنة): جزء عمّ كاملاً"
+        : "مقرر الكبار (فوق 20 سنة): جزء عمّ كاملاً";
     return res.json({
       student,
       ...state,
       age,
       isUnder10,
-      ageTrack: isUnder10 ? "under10" : "over10",
+      ageTrack,
       syllabusLabel,
       config: getPublicCompetitionConfig(config),
       randomQuestions,
@@ -443,14 +536,32 @@ const submitStageEvaluation = async (req, res, next) => {
     if (stage === 2) {
       const meanings = req.body.meaningResults;
       const mutashabihat = req.body.mutashabihatResults;
+      if (req.body.ageTrack !== undefined && !normalizeAgeTrack(req.body.ageTrack)) {
+        return res.status(400).json({
+          success: false,
+          message: "المسار العمري المحدد غير صالح.",
+        });
+      }
+      const age = calculateAge(student);
+      const ageTrack =
+        normalizeAgeTrack(req.body.ageTrack) || resolveAgeTrack(age);
+      const isUnder10 = ageTrack === "under10";
+      const expectedMutashabihatCount = isUnder10
+        ? 0
+        : config.stage2MutashabihatCount;
+      const expectedQuestionCount =
+        config.stage2MeaningsCount + expectedMutashabihatCount;
       if (
-        meanings?.length !== config.stage2MeaningsCount ||
+        !Array.isArray(meanings) ||
+        meanings.length !== config.stage2MeaningsCount ||
         meanings.some(
           (result) =>
             typeof result !== "boolean" &&
             !["full", "half", "zero"].includes(result),
         ) ||
-        mutashabihat?.length !== config.stage2MutashabihatCount
+        !Array.isArray(mutashabihat) ||
+        mutashabihat.length !== expectedMutashabihatCount ||
+        meanings.length + mutashabihat.length !== expectedQuestionCount
       ) {
         return res.status(400).json({
           success: false,
@@ -477,22 +588,57 @@ const submitStageEvaluation = async (req, res, next) => {
       finalScore = meaningsScore + mutashabihatScore;
       maxScore =
         config.stage2MeaningsCount * config.stage2PointsPerMeaning +
+        mutashabihat.length * config.stage2PointsPerMutashabih;
+      const configuredMaxScore =
+        config.stage2MeaningsCount * config.stage2PointsPerMeaning +
         config.stage2MutashabihatCount *
           config.stage2PointsPerMutashabih;
-      passed = finalScore >= config.stage2PassScore;
+      const adjustedPassScore =
+        configuredMaxScore > 0
+          ? (config.stage2PassScore * maxScore) / configuredMaxScore
+          : config.stage2PassScore;
+      passed = finalScore >= adjustedPassScore;
       breakdown = {
         meaningsCorrect,
         meaningsTotal: meanings.length,
+        meaningResults: meanings.map((result) =>
+          result === true ? "full" : result === false ? "zero" : result,
+        ),
         meaningsScore,
+        mutashabihatResults: mutashabihat,
         mutashabihatScores,
         mutashabihatScore,
         tafsirScores: [],
         tafsirScore: 0,
       };
     } else {
+      if (req.body.ageTrack !== undefined && !normalizeAgeTrack(req.body.ageTrack)) {
+        return res.status(400).json({
+          success: false,
+          message: "المسار العمري المحدد غير صالح.",
+        });
+      }
+      const ageTrack =
+        normalizeAgeTrack(req.body.ageTrack) ||
+        resolveAgeTrack(calculateAge(student));
+      const meanings = req.body.meaningResults;
+      const mutashabihat = req.body.mutashabihatResults;
       const tafsir = req.body.tafsirResults;
       if (
-        tafsir?.length !== config.stage3QuestionsCount ||
+        !Array.isArray(meanings) ||
+        meanings.length !== config.stage3MeaningsCount ||
+        meanings.some(
+          (result) =>
+            typeof result !== "boolean" &&
+            !["full", "half", "zero"].includes(result),
+        ) ||
+        !Array.isArray(mutashabihat) ||
+        mutashabihat.length !== config.stage3MutashabihatCount ||
+        mutashabihat.some(
+          (result) => !["full", "half", "zero"].includes(result),
+        ) ||
+        !Array.isArray(tafsir) ||
+        tafsir.length !== config.stage3TafsirCount ||
         tafsir.some((result) => !["full", "half", "zero"].includes(result))
       ) {
         return res.status(400).json({
@@ -500,19 +646,40 @@ const submitStageEvaluation = async (req, res, next) => {
           message: "عدد إجابات المرحلة الثالثة لا يطابق إعدادات المسابقة.",
         });
       }
+      const normalizedMeanings = meanings.map((result) =>
+        result === true ? "full" : result === false ? "zero" : result,
+      );
+      const meaningScores = normalizedMeanings.map((result) =>
+        getItemScore(result, config.stage3PointsPerMeaning),
+      );
+      const mutashabihatScores = mutashabihat.map((result) =>
+        getItemScore(result, config.stage3PointsPerMutashabih),
+      );
       const tafsirScores = tafsir.map((result) =>
-        getItemScore(result, config.stage3PointsPerQuestion),
+        getItemScore(result, config.stage3PointsPerTafsir),
+      );
+      const meaningsScore = meaningScores.reduce((sum, score) => sum + score, 0);
+      const mutashabihatScore = mutashabihatScores.reduce(
+        (sum, score) => sum + score,
+        0,
       );
       const tafsirScore = tafsirScores.reduce((sum, score) => sum + score, 0);
-      finalScore = tafsirScore;
-      maxScore = config.stage3QuestionsCount * config.stage3PointsPerQuestion;
+      finalScore = meaningsScore + mutashabihatScore + tafsirScore;
+      maxScore =
+        config.stage3MeaningsCount * config.stage3PointsPerMeaning +
+        config.stage3MutashabihatCount * config.stage3PointsPerMutashabih +
+        config.stage3TafsirCount * config.stage3PointsPerTafsir;
       passed = finalScore >= config.stage3PassScore;
       breakdown = {
-        meaningsCorrect: 0,
-        meaningsTotal: 0,
-        meaningsScore: 0,
-        mutashabihatScores: [],
-        mutashabihatScore: 0,
+        meaningsCorrect: normalizedMeanings.filter((result) => result === "full")
+          .length,
+        meaningsTotal: normalizedMeanings.length,
+        meaningResults: normalizedMeanings,
+        meaningsScore,
+        mutashabihatResults: mutashabihat,
+        mutashabihatScores,
+        mutashabihatScore,
+        tafsirResults: tafsir,
         tafsirScores,
         tafsirScore,
       };
@@ -526,6 +693,12 @@ const submitStageEvaluation = async (req, res, next) => {
       {
         $set: {
           evaluatedBy: { teacherId: req.user._id, name: teacherName },
+          ageTrack:
+            stage === 3
+              ? normalizeAgeTrack(req.body.ageTrack) ||
+                resolveAgeTrack(calculateAge(student))
+              : normalizeAgeTrack(req.body.ageTrack) ||
+                resolveAgeTrack(calculateAge(student)),
           breakdown,
           finalScore,
           maxScore,
@@ -571,6 +744,62 @@ const getPublicFinalLeaderboard = async (req, res, next) => {
     return res.json({
       config: getPublicCompetitionConfig(config),
       students: await getFinalLeaderboard(config),
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const getAdminLiveBoard = async (req, res, next) => {
+  try {
+    const config = await getCompetitionConfig();
+    const students = await User.find({
+      role: "Student",
+      competitionCode: { $exists: true, $ne: "" },
+    })
+      .select("firstName lastName competitionCode age birthDate ageOrGrade")
+      .lean();
+    const evaluations = await SardAdvancedEvaluation.find({
+      stage: 3,
+      studentId: { $in: students.map((student) => student._id) },
+    }).lean();
+    const evaluationById = new Map(
+      evaluations.map((evaluation) => [String(evaluation.studentId), evaluation]),
+    );
+    const contestants = students.flatMap((student) => {
+      const evaluation = evaluationById.get(String(student._id));
+      if (!evaluation) return [];
+      return [{
+        _id: student._id,
+        firstName: student.firstName,
+        lastName: student.lastName,
+        competitionCode: student.competitionCode,
+        ageTrack:
+          normalizeAgeTrack(evaluation.ageTrack) ||
+          resolveAgeTrack(calculateAge(student)),
+        stage3Score: evaluation.finalScore,
+        maxScore: evaluation.maxScore,
+        rank: null,
+      }];
+    });
+    for (const ageTrack of AGE_TRACKS) {
+      contestants
+        .filter((student) => student.ageTrack === ageTrack)
+        .sort(
+          (first, second) =>
+            second.stage3Score - first.stage3Score ||
+            first.competitionCode.localeCompare(second.competitionCode),
+        )
+        .forEach((student, index) => {
+          student.rank = index + 1;
+        });
+    }
+    contestants.sort((first, second) =>
+      first.competitionCode.localeCompare(second.competitionCode),
+    );
+    return res.json({
+      config: getPublicCompetitionConfig(config),
+      contestants,
     });
   } catch (error) {
     return next(error);
@@ -771,6 +1000,7 @@ module.exports = {
   submitStageEvaluation,
   overrideStudentResult,
   getPublicFinalLeaderboard,
+  getAdminLiveBoard,
   getRandomQuestions,
   getFamilyCompetitionProgress,
 };

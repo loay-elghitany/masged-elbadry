@@ -14,6 +14,11 @@ const SardAdvancedEvaluationSchema = new Schema(
       enum: [2, 3],
       required: true,
     },
+    ageTrack: {
+      type: String,
+      enum: ["under10", "age10to20", "over20"],
+      default: "age10to20",
+    },
     evaluatedBy: {
       teacherId: {
         type: Schema.Types.ObjectId,
@@ -25,9 +30,12 @@ const SardAdvancedEvaluationSchema = new Schema(
     breakdown: {
       meaningsCorrect: { type: Number, default: 0, min: 0 },
       meaningsTotal: { type: Number, default: 0, min: 0 },
+      meaningResults: [{ type: String, enum: ["full", "half", "zero"] }],
       meaningsScore: { type: Number, default: 0, min: 0 },
+      mutashabihatResults: [{ type: String, enum: ["full", "half", "zero"] }],
       mutashabihatScores: [{ type: Number, min: 0 }],
       mutashabihatScore: { type: Number, default: 0, min: 0 },
+      tafsirResults: [{ type: String, enum: ["full", "half", "zero"] }],
       tafsirScores: [{ type: Number, min: 0 }],
       tafsirScore: { type: Number, default: 0, min: 0 },
     },

@@ -16,7 +16,7 @@ const SardQuestionSchema = new mongoose.Schema(
     surah: { type: String, default: "", trim: true },
     ageGroup: {
       type: String,
-      enum: ["all", "under10", "over10"],
+      enum: ["all", "under10", "age10to20", "over20"],
       default: "all",
     },
     questionText: { type: String, required: true, trim: true },
@@ -28,9 +28,9 @@ const SardQuestionSchema = new mongoose.Schema(
 );
 
 SardQuestionSchema.pre("validate", function () {
+  if (this.ageGroup === "over10") this.ageGroup = "age10to20";
   if (
-    (this.stage === 2 && this.category === "tafsir") ||
-    (this.stage === 3 && this.category !== "tafsir")
+    (this.stage === 2 && this.category === "tafsir")
   ) {
     this.invalidate("category", "Question category does not match its stage.");
   }

@@ -2,15 +2,24 @@ const User = require("../models/user.model");
 const SardEvaluation = require("../models/sardEvaluation.model");
 const SardAdvancedEvaluation = require("../models/sardAdvancedEvaluation.model");
 const SardCompetitionConfig = require("../models/sardCompetitionConfig.model");
+const { normalizeAgeTrack, resolveStudentAgeTrack } = require("./ageTrack");
 
 const JUNIOR_SURAHS = ["النبأ", "النازعات"];
 
-const getCompetitionConfig = async () =>
-  SardCompetitionConfig.findByIdAndUpdate(
+const getCompetitionConfig = async () => {
+  const config = await SardCompetitionConfig.findByIdAndUpdate(
     "sard-competition",
     { $setOnInsert: { _id: "sard-competition" } },
     { new: true, upsert: true, setDefaultsOnInsert: true },
   );
+  if (config.$isDefault("stage3TafsirCount")) {
+    config.stage3TafsirCount = config.stage3QuestionsCount;
+  }
+  if (config.$isDefault("stage3PointsPerTafsir")) {
+    config.stage3PointsPerTafsir = config.stage3PointsPerQuestion;
+  }
+  return config;
+};
 
 const getStudyMaterials = (config) => {
   const materials = config.studyMaterials || [];
@@ -141,7 +150,7 @@ const getFinalLeaderboard = async (config) => {
     role: "Student",
     competitionCode: { $exists: true, $ne: "" },
   })
-    .select("firstName lastName competitionCode")
+    .select("firstName lastName competitionCode age birthDate ageOrGrade")
     .lean();
   if (!students.length) return [];
 
@@ -188,9 +197,11 @@ const getFinalLeaderboard = async (config) => {
     const stage2Score = stage2?.finalScore || 0;
     const stage3Score = stage3?.finalScore || 0;
     const totalScore =
-      competitionConfig.finalRankingMode === "all_stages"
-        ? stage1Score + stage2Score + stage3Score
-        : stage2Score + stage3Score;
+      competitionConfig.finalRankingMode === "stage3_only"
+        ? stage3Score
+        : competitionConfig.finalRankingMode === "all_stages"
+          ? stage1Score + stage2Score + stage3Score
+          : stage2Score + stage3Score;
 
     return [
       {
@@ -198,6 +209,9 @@ const getFinalLeaderboard = async (config) => {
         firstName: student.firstName,
         lastName: student.lastName,
         competitionCode: student.competitionCode,
+        ageTrack:
+          normalizeAgeTrack(stage3?.ageTrack) ||
+          resolveStudentAgeTrack(student),
         stage1Score,
         stage1RawScore: stage1.finalScore,
         stage1MaxScore: stage1.maxScore,
@@ -208,20 +222,30 @@ const getFinalLeaderboard = async (config) => {
     ];
   });
 
-  qualified.sort(
-    (first, second) =>
-      second.totalScore - first.totalScore ||
-      second.stage3Score - first.stage3Score ||
-      second.stage2Score - first.stage2Score ||
-      second.stage1Score - first.stage1Score ||
-      first.competitionCode.localeCompare(second.competitionCode),
+  return ["under10", "age10to20", "over20"].flatMap((ageTrack) =>
+    qualified
+      .filter((student) => student.ageTrack === ageTrack)
+      .sort((first, second) => {
+        if (competitionConfig.finalRankingMode === "stage3_only") {
+          return (
+            second.stage3Score - first.stage3Score ||
+            first.competitionCode.localeCompare(second.competitionCode)
+          );
+        }
+        return (
+          second.totalScore - first.totalScore ||
+          second.stage3Score - first.stage3Score ||
+          second.stage2Score - first.stage2Score ||
+          second.stage1Score - first.stage1Score ||
+          first.competitionCode.localeCompare(second.competitionCode)
+        );
+      })
+      .map((student, index) => ({
+        ...student,
+        rank: index + 1,
+        isHonored: index < competitionConfig.honorsTopCount,
+      })),
   );
-
-  return qualified.map((student, index) => ({
-    ...student,
-    rank: index + 1,
-    isHonored: index < competitionConfig.honorsTopCount,
-  }));
 };
 
 const activeManualQualification = (config, studentId, stage) =>
